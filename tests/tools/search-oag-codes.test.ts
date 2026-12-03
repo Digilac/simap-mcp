@@ -57,25 +57,3 @@ describe("search_oag_codes schema validation", () => {
     });
   });
 });
-
-describe("query parameter building", () => {
-  function buildQueryParams(params: {
-    query: string;
-    lang: string;
-  }): Record<string, string> {
-    return {
-      query: params.query,
-      language: params.lang,
-    };
-  }
-
-  it("should map query correctly", () => {
-    const result = buildQueryParams({ query: "bâtiment", lang: "fr" });
-    expect(result.query).toBe("bâtiment");
-  });
-
-  it("should map language correctly", () => {
-    const result = buildQueryParams({ query: "Gebäude", lang: "de" });
-    expect(result.language).toBe("de");
-  });
-});

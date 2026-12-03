@@ -111,5 +111,12 @@ describe("analyze_tender", () => {
         /Invalid arguments for prompt analyze_tender:\n- url: /
       );
     });
+
+    it("names the root when the arguments are not an object", () => {
+      const notAnObject = null as unknown as Record<string, string>;
+      expect(() => handler(notAnObject)).toThrow(
+        /Invalid arguments for prompt analyze_tender:\n- \(root\): /
+      );
+    });
   });
 });

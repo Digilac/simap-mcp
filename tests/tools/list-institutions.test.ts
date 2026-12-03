@@ -2,8 +2,35 @@
  * Tests for list_institutions tool
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import type { Client } from "@prefecthq/fastmcp-ts/client";
 import { listInstitutionsInputSchema as schema } from "../../src/tools/organizations/list-institutions.js";
+import {
+  API,
+  callTool,
+  connectServer,
+  jsonResponse,
+  requestedUrls,
+  type FetchMock,
+} from "../helpers/in-process-server.js";
+
+const FOOTER =
+  "*Use these IDs with the issuedByOrganizations parameter of search_tenders.*";
+
+/** Three institutions, each named in a different set of languages. */
+const INSTITUTIONS = [
+  {
+    id: "inst-ch",
+    name: { de: "Bund", fr: "Confédération", it: "Confederazione", en: "Confederation" },
+    parentInstitutionId: null,
+  },
+  {
+    id: "inst-be",
+    name: { de: "Kanton Bern", fr: "Canton de Berne" },
+    parentInstitutionId: "inst-ch",
+  },
+  { id: "inst-ti", name: { it: "Città di Lugano" } },
+];
 
 describe("list_institutions schema validation", () => {
   describe("search parameter", () => {
@@ -22,184 +49,153 @@ describe("list_institutions schema validation", () => {
       expect(result.success).toBe(false);
     });
 
+    it("should reject search terms longer than 500 characters", () => {
+      const result = schema.safeParse({ search: "a".repeat(501) });
+      expect(result.success).toBe(false);
+    });
+
     it("should accept empty parameters (no search)", () => {
       const result = schema.safeParse({});
       expect(result.success).toBe(true);
     });
   });
-});
 
-describe("filtering logic", () => {
-  interface Translation {
-    de?: string;
-    fr?: string;
-    it?: string;
-    en?: string;
-  }
-
-  interface Institution {
-    id: string;
-    name: Translation;
-    parentInstitutionId?: string | null;
-  }
-
-  /**
-   * Helper function that mirrors the filtering logic (searches all languages)
-   */
-  function filterInstitutions(
-    institutions: Institution[],
-    search?: string
-  ): Institution[] {
-    if (!search) return institutions;
-
-    const searchLower = search.toLowerCase();
-    return institutions.filter((inst) => {
-      const name = inst.name;
-      if (!name) return false;
-      return (
-        name.de?.toLowerCase().includes(searchLower) ||
-        name.fr?.toLowerCase().includes(searchLower) ||
-        name.it?.toLowerCase().includes(searchLower) ||
-        name.en?.toLowerCase().includes(searchLower) ||
-        false
-      );
+  describe("lang parameter", () => {
+    it("should default to en", () => {
+      expect(schema.parse({}).lang).toBe("en");
     });
-  }
 
-  it("should return all institutions when no search term", () => {
-    const institutions: Institution[] = [
-      { id: "1", name: { de: "Bund", fr: "Confédération" } },
-      { id: "2", name: { de: "Kanton Bern", fr: "Canton de Berne" } },
-    ];
-
-    const result = filterInstitutions(institutions);
-    expect(result).toHaveLength(2);
-  });
-
-  it("should filter by name case-insensitively across all languages", () => {
-    const institutions: Institution[] = [
-      { id: "1", name: { de: "Bund", fr: "Confédération" } },
-      { id: "2", name: { de: "Kanton Bern", fr: "Canton de Berne" } },
-      { id: "3", name: { de: "Stadt Zürich", fr: "Ville de Zurich" } },
-    ];
-
-    const result = filterInstitutions(institutions, "bern");
-    expect(result).toHaveLength(1);
-    expect(result[0].name.de).toBe("Kanton Bern");
-  });
-
-  it("should match French translation", () => {
-    const institutions: Institution[] = [
-      { id: "1", name: { de: "Bund", fr: "Confédération" } },
-    ];
-
-    const result = filterInstitutions(institutions, "confédération");
-    expect(result).toHaveLength(1);
-  });
-
-  it("should return empty array when no match", () => {
-    const institutions: Institution[] = [
-      { id: "1", name: { de: "Bund", fr: "Confédération" } },
-      { id: "2", name: { de: "Kanton Bern", fr: "Canton de Berne" } },
-    ];
-
-    const result = filterInstitutions(institutions, "xyz");
-    expect(result).toHaveLength(0);
+    it("should reject an unsupported language", () => {
+      expect(schema.safeParse({ lang: "rm" }).success).toBe(false);
+    });
   });
 });
 
-describe("response formatting", () => {
-  const MAX_RESULTS = 50;
+describe("list_institutions handler", () => {
+  let client: Client;
+  let fetchMock: FetchMock;
 
-  interface Translation {
-    de?: string;
-    fr?: string;
-    it?: string;
-    en?: string;
-  }
-
-  interface Institution {
-    id: string;
-    name: Translation;
-    parentInstitutionId?: string | null;
-  }
-
-  function getTranslation(t: Translation, lang: string): string {
-    return t[lang as keyof Translation] || t.de || t.fr || t.en || t.it || "";
-  }
-
-  /**
-   * Helper function that mirrors the response formatting logic
-   */
-  function formatInstitutions(
-    institutions: Institution[],
-    lang: string = "fr",
-    search?: string
-  ): string {
-    let result = search
-      ? `# Institutions publiques pour "${search}"\n\n`
-      : `# Institutions publiques\n\n`;
-
-    result += `${institutions.length} institution(s) trouvée(s).\n\n`;
-
-    const displayed = institutions.slice(0, MAX_RESULTS);
-    for (const inst of displayed) {
-      const name = getTranslation(inst.name, lang);
-      result += `- **${name}** (ID: \`${inst.id}\`)`;
-      if (inst.parentInstitutionId) {
-        result += `\n  - Parent: \`${inst.parentInstitutionId}\``;
-      }
-      result += "\n";
-    }
-
-    if (institutions.length > MAX_RESULTS) {
-      result += `\n*${institutions.length - MAX_RESULTS} institution(s) supplémentaire(s) non affichée(s). Utilisez le paramètre search pour filtrer.*`;
-    }
-
-    result += `\n\n*Utilisez ces IDs avec le paramètre issuedByOrganizations de search_tenders.*`;
-
-    return result;
-  }
-
-  it("should format institutions with IDs", () => {
-    const institutions: Institution[] = [{ id: "123", name: { fr: "Test Institution" } }];
-    const result = formatInstitutions(institutions);
-
-    expect(result).toContain("**Test Institution**");
-    expect(result).toContain("`123`");
+  beforeEach(async () => {
+    ({ client, fetchMock } = await connectServer());
   });
 
-  it("should show parent ID when available", () => {
-    const institutions: Institution[] = [
-      { id: "123", name: { fr: "Child" }, parentInstitutionId: "456" },
-    ];
-    const result = formatInstitutions(institutions);
-
-    expect(result).toContain("Parent: `456`");
+  afterEach(async () => {
+    await client.close();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  it("should limit results to 50", () => {
-    const institutions: Institution[] = Array.from({ length: 60 }, (_, i) => ({
-      id: String(i),
-      name: { fr: `Institution ${i}` },
+  it("lists every institution with its ID and parent", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ institutions: INSTITUTIONS }));
+
+    const { text, isError } = await callTool(client, "list_institutions", {
+      lang: "fr",
+    });
+
+    expect(isError).toBe(false);
+    expect(requestedUrls(fetchMock)).toEqual([`${API}/institutions/v1/institutions`]);
+    expect(text).toBe(
+      "# Public Institutions\n\n3 institution(s) found.\n\n" +
+        "- **Confédération** (ID: `inst-ch`)\n" +
+        "- **Canton de Berne** (ID: `inst-be`)\n  - Parent: `inst-ch`\n" +
+        // No French name: falls back through de → fr → en → it.
+        "- **Città di Lugano** (ID: `inst-ti`)\n" +
+        `\n\n${FOOTER}`
+    );
+  });
+
+  it("uses English names by default", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ institutions: INSTITUTIONS }));
+
+    const { text } = await callTool(client, "list_institutions");
+
+    expect(text).toContain("- **Confederation** (ID: `inst-ch`)");
+    // No English name: German comes first in the fallback chain.
+    expect(text).toContain("- **Kanton Bern** (ID: `inst-be`)");
+  });
+
+  it.each([
+    ["German", "BUND", "inst-ch"],
+    ["French", "berne", "inst-be"],
+    ["Italian", "lugano", "inst-ti"],
+    ["English", "confederation", "inst-ch"],
+  ])(
+    "matches the search against the %s name, ignoring case",
+    async (_language, search, id) => {
+      fetchMock.mockResolvedValue(jsonResponse({ institutions: INSTITUTIONS }));
+
+      const { text } = await callTool(client, "list_institutions", { search });
+
+      expect(text).toContain(`# Public Institutions for \`${search}\``);
+      expect(text).toContain("1 institution(s) found.");
+      expect(text).toContain(`(ID: \`${id}\`)`);
+    }
+  );
+
+  it("says so when nothing matches, fencing backticks in the search term", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ institutions: INSTITUTIONS }));
+
+    const { text, isError } = await callTool(client, "list_institutions", {
+      search: "x`yz",
+    });
+
+    expect(isError).toBe(false);
+    expect(text).toBe("No institutions found for ``x`yz``.");
+  });
+
+  it("says so when simap returns no institution", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ institutions: [] }));
+
+    const { text } = await callTool(client, "list_institutions", { search: "Bern" });
+
+    expect(text).toBe("No institutions found.");
+  });
+
+  it("shows the first 50 institutions and counts the rest", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({
+      id: `inst-${i}`,
+      name: { en: `Institution ${i}` },
     }));
+    fetchMock.mockResolvedValue(jsonResponse({ institutions: many }));
 
-    const result = formatInstitutions(institutions);
+    const { text } = await callTool(client, "list_institutions");
 
-    expect(result).toContain("10 institution(s) supplémentaire(s)");
+    expect(text).toContain("60 institution(s) found.");
+    expect(text).toContain("(ID: `inst-49`)");
+    expect(text).not.toContain("(ID: `inst-50`)");
+    expect(text).toContain(
+      "*10 additional institution(s) not displayed. Use the search parameter to filter.*"
+    );
   });
 
-  it("should include search term in header when provided", () => {
-    const institutions: Institution[] = [{ id: "1", name: { fr: "Test" } }];
-    const result = formatInstitutions(institutions, "fr", "Test");
+  it("filters locally, so a second search reuses the cached list", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ institutions: INSTITUTIONS }));
 
-    expect(result).toContain('# Institutions publiques pour "Test"');
+    await callTool(client, "list_institutions", { search: "Bern" });
+    const { text } = await callTool(client, "list_institutions", { search: "Lugano" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(text).toContain("(ID: `inst-ti`)");
   });
 
-  it("should include usage hint", () => {
-    const institutions: Institution[] = [{ id: "1", name: { fr: "Test" } }];
-    const result = formatInstitutions(institutions);
+  it("returns a readable error when simap answers 404", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}, 404));
 
-    expect(result).toContain("issuedByOrganizations de search_tenders");
+    const { text, isError } = await callTool(client, "list_institutions");
+
+    expect(isError).toBe(true);
+    expect(text).toBe(
+      "The requested resource was not found on simap (while retrieving institutions)."
+    );
+  });
+
+  it("rejects a search term under 3 characters without calling simap", async () => {
+    const { text, isError } = await callTool(client, "list_institutions", {
+      search: "ab",
+    });
+
+    expect(isError).toBe(true);
+    expect(text).toContain("Invalid arguments for tool list_institutions");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

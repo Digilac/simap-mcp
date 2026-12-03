@@ -204,6 +204,73 @@ describe("search_proc_offices handler", () => {
     expect(url.searchParams.get("search")).toBe("Zürich");
   });
 
+  it("should query by institution when only an institutionId is given", async () => {
+    const institutionId = "550e8400-e29b-41d4-a716-446655440000";
+    const fetchMock = vi.fn(async (_input: string | URL) =>
+      jsonResponse({ procOffices: [office()] })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await handler({ institutionId });
+
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url.searchParams.get("institutionId")).toBe(institutionId);
+    expect(url.searchParams.has("search")).toBe(false);
+    expect(result).toContain("# Procurement Offices\n");
+  });
+
+  it("should send both filters when both are given", async () => {
+    const institutionId = "550e8400-e29b-41d4-a716-446655440000";
+    const fetchMock = vi.fn(async (_input: string | URL) =>
+      jsonResponse({ procOffices: [office()] })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await handler({ search: "Gemeinde", institutionId });
+
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url.searchParams.get("search")).toBe("Gemeinde");
+    expect(url.searchParams.get("institutionId")).toBe(institutionId);
+  });
+
+  it("should say so when nothing matches the search, fencing backticks", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ procOffices: [] }))
+    );
+
+    const result = await handler({ search: "a`bc" });
+
+    expect(result).toBe("No procurement offices found for ``a`bc``.");
+  });
+
+  it("should say so when an institution has no office", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ procOffices: [] }))
+    );
+
+    const result = await handler({
+      institutionId: "550e8400-e29b-41d4-a716-446655440000",
+    });
+
+    expect(result).toBe("No procurement offices found.");
+  });
+
+  it("should return a readable error when simap answers 404", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({}, 404))
+    );
+
+    const result = await handler({ search: "Bern" });
+
+    expect(result).toBeInstanceOf(ToolResult);
+    const { isError, content } = (result as ToolResult).result;
+    expect(isError).toBe(true);
+    expect(JSON.stringify(content)).toContain("searching procurement offices");
+  });
+
   it("should require search or institutionId", async () => {
     const result = await handler({});
     expect(result).toBeInstanceOf(ToolResult);

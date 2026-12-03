@@ -2,15 +2,26 @@
  * Tests for get_publication_history tool
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import type { Client } from "@prefecthq/fastmcp-ts/client";
 import { getPublicationHistoryInputSchema as schema } from "../../src/tools/organizations/get-publication-history.js";
+import {
+  API,
+  callTool,
+  connectServer,
+  jsonResponse,
+  requestedUrls,
+  type FetchMock,
+} from "../helpers/in-process-server.js";
+
+const PUBLICATION_ID = "550e8400-e29b-41d4-a716-446655440000";
+const LOT_ID = "660e8400-e29b-41d4-a716-446655440001";
+const PAST_ID = "14ae742d-ab60-4553-9b1e-9d1320fe18f7";
 
 describe("get_publication_history schema validation", () => {
   describe("publicationId parameter", () => {
     it("should accept valid UUID", () => {
-      const result = schema.safeParse({
-        publicationId: "550e8400-e29b-41d4-a716-446655440000",
-      });
+      const result = schema.safeParse({ publicationId: PUBLICATION_ID });
       expect(result.success).toBe(true);
     });
 
@@ -32,23 +43,18 @@ describe("get_publication_history schema validation", () => {
 
   describe("lotId parameter", () => {
     it("should accept valid UUID for lotId", () => {
-      const result = schema.safeParse({
-        publicationId: "550e8400-e29b-41d4-a716-446655440000",
-        lotId: "660e8400-e29b-41d4-a716-446655440001",
-      });
+      const result = schema.safeParse({ publicationId: PUBLICATION_ID, lotId: LOT_ID });
       expect(result.success).toBe(true);
     });
 
     it("should accept missing lotId", () => {
-      const result = schema.safeParse({
-        publicationId: "550e8400-e29b-41d4-a716-446655440000",
-      });
+      const result = schema.safeParse({ publicationId: PUBLICATION_ID });
       expect(result.success).toBe(true);
     });
 
     it("should reject invalid UUID for lotId", () => {
       const result = schema.safeParse({
-        publicationId: "550e8400-e29b-41d4-a716-446655440000",
+        publicationId: PUBLICATION_ID,
         lotId: "invalid-uuid",
       });
       expect(result.success).toBe(false);
@@ -56,207 +62,192 @@ describe("get_publication_history schema validation", () => {
   });
 });
 
-describe("pubType label mapping", () => {
-  /**
-   * Maps pubType to a human-readable French label.
-   */
-  function getPubTypeLabel(pubType: string): string {
-    const labels: Record<string, string> = {
-      advance_notice: "Avis préalable",
-      request_for_information: "Demande d'information",
-      tender: "Appel d'offres",
-      competition: "Concours",
-      study_contract: "Contrat d'étude",
-      award_tender: "Adjudication",
-      award_study_contract: "Adjudication (étude)",
-      award_competition: "Adjudication (concours)",
-      direct_award: "Attribution directe",
-      participant_selection: "Sélection des participants",
-      selective_offering_phase: "Phase d'offre sélective",
-      correction: "Correction",
-      revocation: "Révocation",
-      abandonment: "Abandon",
+describe("get_publication_history handler", () => {
+  let client: Client;
+  let fetchMock: FetchMock;
+
+  /** A past publication as simap returns it; override the fields a test needs. */
+  function past(overrides: Record<string, unknown> = {}) {
+    return {
+      id: PAST_ID,
+      publicationDate: "2024-01-15",
+      lotNumber: null,
+      projectType: "project",
+      projectSubType: "service",
+      processType: "open",
+      publicationNumber: "15744-01",
+      pubType: "tender",
+      corrected: false,
+      ...overrides,
     };
-    return labels[pubType] || pubType;
   }
 
-  it("should map tender to Appel d'offres", () => {
-    expect(getPubTypeLabel("tender")).toBe("Appel d'offres");
-  });
-
-  it("should map award_tender to Adjudication", () => {
-    expect(getPubTypeLabel("award_tender")).toBe("Adjudication");
-  });
-
-  it("should map correction to Correction", () => {
-    expect(getPubTypeLabel("correction")).toBe("Correction");
-  });
-
-  it("should return original value for unknown pubType", () => {
-    expect(getPubTypeLabel("unknown_type")).toBe("unknown_type");
-  });
-});
-
-describe("response formatting", () => {
-  interface PastPublicationEntry {
-    id: string;
-    publicationDate: string;
-    lotNumber?: number;
-    projectType: string;
-    projectSubType: string;
-    processType: string;
-    publicationNumber: string;
-    pubType: string;
-    corrected: boolean;
+  function answer(...pastPublications: unknown[]): void {
+    fetchMock.mockResolvedValue(jsonResponse({ pastPublications }));
   }
 
-  function getPubTypeLabel(pubType: string): string {
-    const labels: Record<string, string> = {
-      tender: "Appel d'offres",
-      award_tender: "Adjudication",
-      correction: "Correction",
-    };
-    return labels[pubType] || pubType;
-  }
-
-  /**
-   * Helper function that mirrors the response formatting logic
-   */
-  function formatPublicationHistory(publications: PastPublicationEntry[]): string {
-    let result = `# Historique des publications\n\n`;
-    result += `${publications.length} publication(s) antérieure(s).\n\n`;
-
-    for (const pub of publications) {
-      const typeLabel = getPubTypeLabel(pub.pubType);
-      result += `## ${pub.publicationNumber} - ${typeLabel}\n\n`;
-      result += `- **Date:** ${pub.publicationDate}\n`;
-      result += `- **Type de projet:** ${pub.projectSubType}\n`;
-      result += `- **Procédure:** ${pub.processType}\n`;
-      if (pub.lotNumber !== undefined) {
-        result += `- **Lot:** ${pub.lotNumber}\n`;
-      }
-      if (pub.corrected) {
-        result += `- **Corrigé:** Oui\n`;
-      }
-      result += `- **ID:** \`${pub.id}\`\n`;
-      result += "\n";
-    }
-
-    result += `*Utilisez get_tender_details avec l'ID de publication pour voir les détails complets.*`;
-
-    return result;
-  }
-
-  it("should format single publication", () => {
-    const publications: PastPublicationEntry[] = [
-      {
-        id: "123e4567-e89b-12d3-a456-426614174000",
-        publicationDate: "2024-01-15",
-        projectType: "project",
-        projectSubType: "service",
-        processType: "open",
-        publicationNumber: "SIMAP-2024-001",
-        pubType: "tender",
-        corrected: false,
-      },
-    ];
-
-    const result = formatPublicationHistory(publications);
-
-    expect(result).toContain("# Historique des publications");
-    expect(result).toContain("1 publication(s) antérieure(s)");
-    expect(result).toContain("SIMAP-2024-001 - Appel d'offres");
-    expect(result).toContain("**Date:** 2024-01-15");
-    expect(result).toContain("**Type de projet:** service");
-    expect(result).toContain("**Procédure:** open");
+  beforeEach(async () => {
+    ({ client, fetchMock } = await connectServer());
   });
 
-  it("should show lot number when present", () => {
-    const publications: PastPublicationEntry[] = [
-      {
-        id: "123",
-        publicationDate: "2024-01-15",
-        projectType: "project",
-        projectSubType: "construction",
-        processType: "selective",
-        publicationNumber: "SIMAP-2024-002",
-        pubType: "award_tender",
-        corrected: false,
+  afterEach(async () => {
+    await client.close();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("formats a past publication with its link on simap", async () => {
+    answer(past());
+
+    const { text, isError } = await callTool(client, "get_publication_history", {
+      publicationId: PUBLICATION_ID,
+    });
+
+    expect(isError).toBe(false);
+    expect(requestedUrls(fetchMock)).toEqual([
+      `${API}/publications/v1/publication/${PUBLICATION_ID}/past-publications`,
+    ]);
+    expect(text).toBe(
+      "# Publication History\n\n1 previous publication(s).\n\n" +
+        "## 15744-01 - Tender\n\n" +
+        "- **Date:** 2024-01-15\n" +
+        "- **Project Type:** service\n" +
+        "- **Process:** open\n" +
+        `- **ID:** \`${PAST_ID}\`\n` +
+        `- **simap URL:** https://www.simap.ch/publications/${PAST_ID}\n\n` +
+        "*Use get_tender_details with the publication ID to see full details.*"
+    );
+  });
+
+  it("filters by lot when a lotId is given", async () => {
+    answer(past());
+
+    await callTool(client, "get_publication_history", {
+      publicationId: PUBLICATION_ID,
+      lotId: LOT_ID,
+    });
+
+    expect(requestedUrls(fetchMock)).toEqual([
+      `${API}/publications/v1/publication/${PUBLICATION_ID}/past-publications?lotId=${LOT_ID}`,
+    ]);
+  });
+
+  it.each([
+    ["advance_notice", "Advance Notice"],
+    ["request_for_information", "Request for Information"],
+    ["tender", "Tender"],
+    ["competition", "Competition"],
+    ["study_contract", "Study Contract"],
+    ["award_tender", "Award"],
+    ["award_study_contract", "Award (Study)"],
+    ["award_competition", "Award (Competition)"],
+    ["direct_award", "Direct Award"],
+    ["participant_selection", "Participant Selection"],
+    ["selective_offering_phase", "Selective Offering Phase"],
+    ["correction", "Correction"],
+    ["revocation", "Revocation"],
+    ["abandonment", "Abandonment"],
+  ])("labels a %s publication as %s", async (pubType, label) => {
+    answer(past({ pubType }));
+
+    const { text } = await callTool(client, "get_publication_history", {
+      publicationId: PUBLICATION_ID,
+    });
+
+    expect(text).toContain(`## 15744-01 - ${label}\n`);
+  });
+
+  it("shows a publication type it has no label for as simap sent it", async () => {
+    answer(past({ pubType: "future_pub_type" }));
+
+    const { text } = await callTool(client, "get_publication_history", {
+      publicationId: PUBLICATION_ID,
+    });
+
+    expect(text).toContain("## 15744-01 - future_pub_type\n");
+  });
+
+  it("shows the lot number, including lot 0, and the correction flag", async () => {
+    answer(
+      past({ publicationNumber: "1-01", lotNumber: 0 }),
+      past({
+        publicationNumber: "1-02",
         lotNumber: 3,
-      },
-    ];
-
-    const result = formatPublicationHistory(publications);
-
-    expect(result).toContain("**Lot:** 3");
-  });
-
-  it("should show corrected flag when true", () => {
-    const publications: PastPublicationEntry[] = [
-      {
-        id: "123",
-        publicationDate: "2024-01-15",
-        projectType: "project",
-        projectSubType: "supply",
-        processType: "open",
-        publicationNumber: "SIMAP-2024-003",
         pubType: "correction",
         corrected: true,
-      },
-    ];
+      })
+    );
 
-    const result = formatPublicationHistory(publications);
+    const { text } = await callTool(client, "get_publication_history", {
+      publicationId: PUBLICATION_ID,
+    });
 
-    expect(result).toContain("**Corrigé:** Oui");
+    expect(text).toContain("2 previous publication(s).");
+    const [first, second] = text.split("## ").slice(1);
+    expect(first).toContain("- **Lot:** 0\n");
+    expect(first).not.toContain("Corrected");
+    expect(second).toContain("- **Lot:** 3\n");
+    expect(second).toContain("- **Corrected:** Yes\n");
   });
 
-  it("should format multiple publications", () => {
-    const publications: PastPublicationEntry[] = [
-      {
-        id: "1",
-        publicationDate: "2024-01-15",
-        projectType: "project",
-        projectSubType: "service",
-        processType: "open",
-        publicationNumber: "SIMAP-2024-001",
-        pubType: "tender",
-        corrected: false,
-      },
-      {
-        id: "2",
-        publicationDate: "2024-02-20",
-        projectType: "project",
-        projectSubType: "service",
-        processType: "open",
-        publicationNumber: "SIMAP-2024-001-A",
-        pubType: "award_tender",
-        corrected: false,
-      },
-    ];
+  it("omits the lot line when simap gives no lot number", async () => {
+    const withoutLot: Record<string, unknown> = past();
+    delete withoutLot.lotNumber;
+    answer(withoutLot);
 
-    const result = formatPublicationHistory(publications);
+    const { text, isError } = await callTool(client, "get_publication_history", {
+      publicationId: PUBLICATION_ID,
+    });
 
-    expect(result).toContain("2 publication(s) antérieure(s)");
-    expect(result).toContain("SIMAP-2024-001 - Appel d'offres");
-    expect(result).toContain("SIMAP-2024-001-A - Adjudication");
+    expect(isError).toBe(false);
+    expect(text).toContain("## 15744-01 - Tender\n");
+    expect(text).not.toContain("**Lot:**");
   });
 
-  it("should include usage hint", () => {
-    const publications: PastPublicationEntry[] = [
-      {
-        id: "123",
-        publicationDate: "2024-01-15",
-        projectType: "project",
-        projectSubType: "service",
-        processType: "open",
-        publicationNumber: "SIMAP-2024-001",
-        pubType: "tender",
-        corrected: false,
-      },
-    ];
+  it("says so when there is no previous publication", async () => {
+    answer();
 
-    const result = formatPublicationHistory(publications);
+    const { text, isError } = await callTool(client, "get_publication_history", {
+      publicationId: PUBLICATION_ID,
+    });
 
-    expect(result).toContain("get_tender_details");
+    expect(isError).toBe(false);
+    expect(text).toBe("No previous publications found for this project.");
+  });
+
+  it("treats simap's 400 as a publication without history, not an error", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ message: "no history" }, 400));
+
+    const { text, isError } = await callTool(client, "get_publication_history", {
+      publicationId: PUBLICATION_ID,
+    });
+
+    expect(isError).toBe(false);
+    expect(text).toBe(
+      "No history available for this publication. This may indicate it is the first publication of the project."
+    );
+  });
+
+  it("returns a readable error when the publication does not exist", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}, 404));
+
+    const { text, isError } = await callTool(client, "get_publication_history", {
+      publicationId: PUBLICATION_ID,
+    });
+
+    expect(isError).toBe(true);
+    expect(text).toBe(
+      "The requested resource was not found on simap (while retrieving publication history)."
+    );
+  });
+
+  it("rejects a publicationId that is not a UUID without calling simap", async () => {
+    const { text, isError } = await callTool(client, "get_publication_history", {
+      publicationId: "../../auth",
+    });
+
+    expect(isError).toBe(true);
+    expect(text).toContain("Invalid arguments for tool get_publication_history");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

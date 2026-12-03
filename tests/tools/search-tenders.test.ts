@@ -2,10 +2,18 @@
  * Tests for search_tenders tool
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import type { Client } from "@prefecthq/fastmcp-ts/client";
 import { searchTendersInputSchema as schema } from "../../src/tools/search-tenders.js";
 import type { SearchTendersInput } from "../../src/tools/search-tenders.js";
 import { buildTenderSearchQuery } from "../../src/tools/search-tenders-params.js";
+import {
+  callTool,
+  connectServer,
+  jsonResponse,
+  requestedUrls,
+  type FetchMock,
+} from "../helpers/in-process-server.js";
 
 /** Minimal factory for SearchTendersInput — lang is required in the inferred type. */
 function input(partial: Partial<SearchTendersInput> = {}): SearchTendersInput {
@@ -298,6 +306,24 @@ describe("query parameter building (buildTenderSearchQuery)", () => {
     expect(result.newestPublicationFrom).toBe("2026-01-15");
   });
 
+  it("should map publicationUntil to newestPublicationUntil", () => {
+    const result = buildTenderSearchQuery(input({ publicationUntil: "2026-01-31" }));
+    expect(result.newestPublicationUntil).toBe("2026-01-31");
+    expect(result.newestPublicationFrom).toBeUndefined();
+  });
+
+  it("should map projectSubTypes correctly", () => {
+    const result = buildTenderSearchQuery(
+      input({ projectSubTypes: ["construction", "service"] })
+    );
+    expect(result.projectSubTypes).toEqual(["construction", "service"]);
+  });
+
+  it("should map the search text as is", () => {
+    const result = buildTenderSearchQuery(input({ search: "Informatik" }));
+    expect(result.search).toBe("Informatik");
+  });
+
   it("should skip empty arrays", () => {
     const result = buildTenderSearchQuery(input({ cpvCodes: [], cantons: [] }));
     expect(result.cpvCodes).toBeUndefined();
@@ -321,5 +347,160 @@ describe("query parameter building (buildTenderSearchQuery)", () => {
     const result = buildTenderSearchQuery(input({ search: "abc" }));
     expect(result.newestPublicationFrom).toBeUndefined();
     expect(result.search).toBe("abc");
+  });
+});
+
+describe("search_tenders handler", () => {
+  let client: Client;
+  let fetchMock: FetchMock;
+
+  const PROJECT_ID = "3ce500a8-cfda-4417-b2a1-82087862e3f7";
+
+  /** A project as the project-search endpoint returns it. */
+  function project(overrides: Record<string, unknown> = {}) {
+    return {
+      id: PROJECT_ID,
+      title: { de: "Informatikdienste", fr: "Services informatiques", en: "IT services" },
+      projectNumber: "24568",
+      projectType: "project",
+      projectSubType: "service",
+      processType: "open",
+      lotsType: "without_lots",
+      publicationId: "14ae742d-ab60-4553-9b1e-9d1320fe18f7",
+      publicationDate: "2026-02-04",
+      publicationNumber: "24568-01",
+      pubType: "tender",
+      corrected: false,
+      procOfficeName: { de: "Bundesamt für Bauten und Logistik" },
+      orderAddress: { city: { de: "Bern" }, cantonId: "BE" },
+      ...overrides,
+    };
+  }
+
+  beforeEach(async () => {
+    ({ client, fetchMock } = await connectServer());
+  });
+
+  afterEach(async () => {
+    await client.close();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("sends the mapped filters to the project-search endpoint", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ projects: [], pagination: { lastItem: null } })
+    );
+
+    await callTool(client, "search_tenders", {
+      search: "Informatik",
+      publicationUntil: "2026-02-28",
+      cantons: ["BE", "VD"],
+      cpvCodes: ["72000000"],
+      lastItem: "20260204|24568",
+    });
+
+    const [url] = requestedUrls(fetchMock);
+    const parsed = new URL(url);
+    expect(parsed.origin + parsed.pathname).toBe(
+      "https://www.simap.ch/api/publications/v2/project/project-search"
+    );
+    expect(parsed.searchParams.get("search")).toBe("Informatik");
+    expect(parsed.searchParams.get("newestPublicationUntil")).toBe("2026-02-28");
+    expect(parsed.searchParams.getAll("orderAddressCantons")).toEqual(["BE", "VD"]);
+    expect(parsed.searchParams.getAll("cpvCodes")).toEqual(["72000000"]);
+    expect(parsed.searchParams.get("lastItem")).toBe("20260204|24568");
+    // A filter is set, so the "today" default is not added.
+    expect(parsed.searchParams.has("newestPublicationFrom")).toBe(false);
+  });
+
+  it("lists each project, separated by rules, in the requested language", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        projects: [
+          project(),
+          project({ projectNumber: "24569", title: { de: "Zweites Projekt" } }),
+        ],
+        pagination: { lastItem: null, itemsPerPage: 20 },
+      })
+    );
+
+    const { text, isError } = await callTool(client, "search_tenders", {
+      search: "Informatik",
+      lang: "fr",
+    });
+
+    expect(isError).toBe(false);
+    expect(text.startsWith("# simap Search Results\n\n**2 result(s)**\n\n")).toBe(true);
+    expect(text).toContain("## Services informatiques\n");
+    // No French title: falls back to German.
+    expect(text).toContain("## Zweites Projekt\n");
+    expect(text).toContain(
+      `- **simap Link:** https://www.simap.ch/fr/project-detail/${PROJECT_ID}\n`
+    );
+    expect(text).toContain("- **Office:** Bundesamt für Bauten und Logistik\n");
+    expect(text).toContain("- **Location:** Bern, BE\n");
+    expect(text.match(/\n---\n/g)).toHaveLength(2);
+    // No lastItem: this is the last page.
+    expect(text).not.toContain("More results available");
+  });
+
+  it("gives the token for the next page when simap has more results", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        projects: [project()],
+        pagination: { lastItem: "20260204|24568", itemsPerPage: 50 },
+      })
+    );
+
+    const { text } = await callTool(client, "search_tenders", { search: "Informatik" });
+
+    expect(text).toContain(
+      '\n*Page of 1 results (50 per page). More results available. Use lastItem: "20260204|24568" to retrieve the next page.*'
+    );
+  });
+
+  it("assumes 20 results per page when simap does not say", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ projects: [project()], pagination: { lastItem: "20260204|24568" } })
+    );
+
+    const { text } = await callTool(client, "search_tenders", { search: "Informatik" });
+
+    expect(text).toContain("*Page of 1 results (20 per page).");
+  });
+
+  it("says so when no tender matches", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ projects: [], pagination: {} }));
+
+    const { text, isError } = await callTool(client, "search_tenders", {
+      search: "Informatik",
+    });
+
+    expect(isError).toBe(false);
+    expect(text).toBe("No tenders found matching these criteria.");
+  });
+
+  it("returns a readable error when simap rejects the request", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ message: "bad filter" }, 400));
+
+    const { text, isError } = await callTool(client, "search_tenders", {
+      search: "Informatik",
+    });
+
+    expect(isError).toBe(true);
+    expect(text).toBe(
+      "simap rejected the request while searching tenders (HTTP 400). Please check the input parameters."
+    );
+  });
+
+  it("rejects a malformed pagination token without calling simap", async () => {
+    const { text, isError } = await callTool(client, "search_tenders", {
+      lastItem: "page-2",
+    });
+
+    expect(isError).toBe(true);
+    expect(text).toContain("Invalid pagination token format");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

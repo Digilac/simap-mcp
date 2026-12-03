@@ -53,28 +53,3 @@ describe("browse_npk_tree schema validation", () => {
     });
   });
 });
-
-describe("query parameter building", () => {
-  function buildQueryParams(params: { parentCode?: string }): Record<string, string> {
-    const result: Record<string, string> = {};
-    if (params.parentCode) {
-      result.parentCode = params.parentCode;
-    }
-    return result;
-  }
-
-  it("should include parentCode when provided", () => {
-    const result = buildQueryParams({ parentCode: "100" });
-    expect(result.parentCode).toBe("100");
-  });
-
-  it("should not include parentCode when omitted", () => {
-    const result = buildQueryParams({});
-    expect(result.parentCode).toBeUndefined();
-  });
-
-  it("should return empty object for root categories", () => {
-    const result = buildQueryParams({});
-    expect(Object.keys(result)).toHaveLength(0);
-  });
-});

@@ -8,9 +8,10 @@
  * and the simap-workflow Skill (MCP Skills extension).
  */
 
-import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { Client } from "@prefecthq/fastmcp-ts/client";
-import { createServer } from "../src/server.js";
+import { FastMCP } from "@prefecthq/fastmcp-ts/server";
+import { createServer, startServer } from "../src/server.js";
 import { buildSimapWorkflowInstructions } from "../src/skills/simap-workflow.js";
 
 const SKILLS_EXTENSION = "io.modelcontextprotocol/skills";
@@ -224,5 +225,72 @@ describe("simap MCP server Skills (modern connection)", () => {
     ].sort();
     expect(referenced).toEqual(tools);
     expect(body).toContain("`analyze_tender`");
+  });
+});
+
+describe("startServer", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  /** Value of MCP_TRANSPORT when FastMCP's `run()` was called, which is when FastMCP reads it. */
+  let transportAtRun: string | undefined;
+
+  /** Stubs FastMCP's `run()` so no stdio transport is started. */
+  function stubRun() {
+    transportAtRun = "<run() not called>";
+    return vi.spyOn(FastMCP.prototype, "run").mockImplementation(async () => {
+      transportAtRun = process.env.MCP_TRANSPORT;
+    });
+  }
+
+  it("runs the server over stdio", async () => {
+    const run = stubRun();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("MCP_TRANSPORT", undefined);
+
+    await startServer();
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledWith({ transport: "stdio" });
+    expect(log).not.toHaveBeenCalled();
+    expect(transportAtRun).toBeUndefined();
+  });
+
+  it.each(["httpStream", "sse", "http"])(
+    "neutralises MCP_TRANSPORT=%s so FastMCP cannot start an HTTP listener",
+    async (transport) => {
+      const run = stubRun();
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.stubEnv("MCP_TRANSPORT", transport);
+
+      await startServer();
+
+      expect(log).toHaveBeenCalledWith(
+        `Ignoring MCP_TRANSPORT=${transport}: simap MCP only supports stdio.`
+      );
+      // FastMCP reads the variable when run() starts: it must be reset by then.
+      expect(transportAtRun).toBe("stdio");
+      expect(run).toHaveBeenCalledWith({ transport: "stdio" });
+    }
+  );
+
+  it("accepts MCP_TRANSPORT=stdio silently", async () => {
+    const run = stubRun();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("MCP_TRANSPORT", "stdio");
+
+    await startServer();
+
+    expect(log).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledWith({ transport: "stdio" });
+  });
+
+  it("rejects when the server fails to start", async () => {
+    vi.spyOn(FastMCP.prototype, "run").mockRejectedValue(new Error("stdin closed"));
+    vi.stubEnv("MCP_TRANSPORT", undefined);
+
+    await expect(startServer()).rejects.toThrow("stdin closed");
   });
 });
