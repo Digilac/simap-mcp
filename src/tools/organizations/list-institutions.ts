@@ -10,7 +10,7 @@ import { ENDPOINTS } from "../../api/endpoints.js";
 import type { InstitutionsResponse, Institution } from "../../types/api.js";
 import { InstitutionsResponseSchema } from "../../types/schemas.js";
 import { getTranslation } from "../../utils/translation.js";
-import { formatInlineCode } from "../../utils/formatting.js";
+import { formatInlineCode, singleLine } from "../../utils/formatting.js";
 import { toToolErrorResult } from "../../utils/errors.js";
 import { registerTool } from "../../utils/register-tool.js";
 
@@ -84,7 +84,7 @@ async function handler(params: ListInstitutionsInput) {
 
     const displayed = institutions.slice(0, MAX_RESULTS);
     for (const inst of displayed) {
-      const name = getTranslation(inst.name, lang);
+      const name = singleLine(getTranslation(inst.name, lang));
       result += `- **${name}** (ID: \`${inst.id}\`)`;
       if (inst.parentInstitutionId) {
         result += `\n  - Parent: \`${inst.parentInstitutionId}\``;

@@ -13,7 +13,7 @@ import type {
   ProcOfficeType,
 } from "../../types/api.js";
 import { ProcOfficesPublicResponseSchema } from "../../types/schemas.js";
-import { formatInlineCode } from "../../utils/formatting.js";
+import { formatInlineCode, singleLine } from "../../utils/formatting.js";
 import { toToolErrorResult, toolErrorResult } from "../../utils/errors.js";
 import { registerTool } from "../../utils/register-tool.js";
 
@@ -79,7 +79,7 @@ export function formatProcOffices(
 
   const displayed = procOffices.slice(0, MAX_RESULTS);
   for (const office of displayed) {
-    result += `## ${office.name}\n\n`;
+    result += `## ${singleLine(office.name)}\n\n`;
     result += `- **ID:** \`${office.id}\`\n`;
     result += `- **Type:** ${getProcOfficeTypeLabel(office.type)}\n`;
     result += `- **Institution ID:** \`${office.institutionId}\`\n`;
