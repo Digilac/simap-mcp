@@ -135,6 +135,35 @@ describe("buildUrl", () => {
     const url = buildUrl("https://example.test/api/", "/v1/x");
     expect(url).toBe("https://example.test/api/v1/x");
   });
+
+  it.each([
+    "/v1/things/../../../admin",
+    "/v1/things/..",
+    "/v1/things/./x",
+    "/v1/things/%2e%2e/%2E%2E/x",
+    "/v1/things/..\\..\\x",
+    "/v1/things/a?b=1",
+    "/v1/things/a#b",
+    "v1/things",
+  ])("refuses an endpoint that would not be requested as written (%s)", (endpoint) => {
+    expect(() => buildUrl(BASE, endpoint)).toThrow(/Refusing to request/);
+  });
+
+  it("does not put the query values in the refusal message", () => {
+    expect(() => buildUrl(BASE, "/v1/../x", { search: "secret term" })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining("secret term") })
+    );
+  });
+
+  it("keeps a request under the base path whatever the endpoint", () => {
+    // Every endpoint in ENDPOINTS, with well-formed IDs, is requested as written.
+    const id = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+    expect(
+      buildUrl(BASE, `/publications/v1/project/${id}/publication-details/${id}`)
+    ).toBe(
+      `https://example.test/api/publications/v1/project/${id}/publication-details/${id}`
+    );
+  });
 });
 
 describe("SimapClient.get", () => {
