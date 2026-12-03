@@ -195,10 +195,12 @@ describe("get_publication_history handler", () => {
     delete withoutLot.lotNumber;
     answer(withoutLot);
 
-    const { text } = await callTool(client, "get_publication_history", {
+    const { text, isError } = await callTool(client, "get_publication_history", {
       publicationId: PUBLICATION_ID,
     });
 
+    expect(isError).toBe(false);
+    expect(text).toContain("## 15744-01 - Tender\n");
     expect(text).not.toContain("**Lot:**");
   });
 

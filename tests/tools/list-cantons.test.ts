@@ -81,6 +81,8 @@ describe("list_cantons handler", () => {
       true
     );
     expect(text.match(/^\| [A-Z]{2} \| .+ \|$/gm)).toHaveLength(26);
+    // Every canton has a name: none falls back to its code.
+    expect(text).not.toMatch(/^\| ([A-Z]{2}) \| \1 \|$/m);
     expect(text).toContain("| ZH | Zürich |\n");
     expect(text).toContain("| AR | Appenzell Ausserrhoden |\n");
     expect(text).toContain("| NE | Neuchâtel |\n");

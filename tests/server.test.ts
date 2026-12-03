@@ -234,9 +234,15 @@ describe("startServer", () => {
     vi.restoreAllMocks();
   });
 
+  /** Value of MCP_TRANSPORT when FastMCP's `run()` was called, which is when FastMCP reads it. */
+  let transportAtRun: string | undefined;
+
   /** Stubs FastMCP's `run()` so no stdio transport is started. */
   function stubRun() {
-    return vi.spyOn(FastMCP.prototype, "run").mockResolvedValue(undefined);
+    transportAtRun = "<run() not called>";
+    return vi.spyOn(FastMCP.prototype, "run").mockImplementation(async () => {
+      transportAtRun = process.env.MCP_TRANSPORT;
+    });
   }
 
   it("runs the server over stdio", async () => {
@@ -249,7 +255,7 @@ describe("startServer", () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(run).toHaveBeenCalledWith({ transport: "stdio" });
     expect(log).not.toHaveBeenCalled();
-    expect(process.env.MCP_TRANSPORT).toBeUndefined();
+    expect(transportAtRun).toBeUndefined();
   });
 
   it.each(["httpStream", "sse", "http"])(
@@ -264,8 +270,8 @@ describe("startServer", () => {
       expect(log).toHaveBeenCalledWith(
         `Ignoring MCP_TRANSPORT=${transport}: simap MCP only supports stdio.`
       );
-      // Reset before run(), since FastMCP reads the variable when it starts.
-      expect(process.env.MCP_TRANSPORT).toBe("stdio");
+      // FastMCP reads the variable when run() starts: it must be reset by then.
+      expect(transportAtRun).toBe("stdio");
       expect(run).toHaveBeenCalledWith({ transport: "stdio" });
     }
   );

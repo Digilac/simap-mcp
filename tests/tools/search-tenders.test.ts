@@ -360,7 +360,7 @@ describe("search_tenders handler", () => {
   function project(overrides: Record<string, unknown> = {}) {
     return {
       id: PROJECT_ID,
-      title: { de: "Informatikdienste", en: "IT services" },
+      title: { de: "Informatikdienste", fr: "Services informatiques", en: "IT services" },
       projectNumber: "24568",
       projectType: "project",
       projectSubType: "service",
@@ -427,15 +427,16 @@ describe("search_tenders handler", () => {
 
     const { text, isError } = await callTool(client, "search_tenders", {
       search: "Informatik",
-      lang: "de",
+      lang: "fr",
     });
 
     expect(isError).toBe(false);
     expect(text.startsWith("# simap Search Results\n\n**2 result(s)**\n\n")).toBe(true);
-    expect(text).toContain("## Informatikdienste\n");
+    expect(text).toContain("## Services informatiques\n");
+    // No French title: falls back to German.
     expect(text).toContain("## Zweites Projekt\n");
     expect(text).toContain(
-      `- **simap Link:** https://www.simap.ch/de/project-detail/${PROJECT_ID}\n`
+      `- **simap Link:** https://www.simap.ch/fr/project-detail/${PROJECT_ID}\n`
     );
     expect(text).toContain("- **Office:** Bundesamt für Bauten und Logistik\n");
     expect(text).toContain("- **Location:** Bern, BE\n");

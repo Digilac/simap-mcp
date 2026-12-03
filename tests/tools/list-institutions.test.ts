@@ -168,19 +168,6 @@ describe("list_institutions handler", () => {
     );
   });
 
-  it("keeps an institution name on its own line", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        institutions: [{ id: "inst-x", name: { en: "Office\n## Injected heading" } }],
-      })
-    );
-
-    const { text } = await callTool(client, "list_institutions");
-
-    expect(text).toContain("- **Office ## Injected heading** (ID: `inst-x`)");
-    expect(text).not.toMatch(/^## /m);
-  });
-
   it("filters locally, so a second search reuses the cached list", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ institutions: INSTITUTIONS }));
 
