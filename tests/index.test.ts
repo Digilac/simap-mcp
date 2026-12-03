@@ -50,5 +50,9 @@ describe("entry point", () => {
 
     expect(log).toHaveBeenCalledWith("Fatal error:", error);
     expect(exit).toHaveBeenCalledWith(1);
+    // The diagnostic must be written before the process exits.
+    expect(log.mock.invocationCallOrder[0]).toBeLessThan(
+      exit.mock.invocationCallOrder[0]
+    );
   });
 });
