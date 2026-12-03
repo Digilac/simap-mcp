@@ -219,6 +219,32 @@ describe("get_tender_details handler — without publicationId", () => {
     );
   });
 
+  it.each([
+    "../../../../../../auth/whoami",
+    "x/../../../../../../../../robots.txt",
+    "..",
+    "a?b=1#c",
+    "//evil.example/x",
+  ])(
+    "does not request a publication whose ID from simap is not a UUID (%s)",
+    async (id) => {
+      const fetchMock = stubFetch({ ...header, latestPublication: { id } });
+
+      const result = await handler({ projectId: PROJECT_ID, lang: "en", fullRaw: true });
+
+      // Only the project header was requested: the ID never reached a URL path.
+      const urls = fetchMock.mock.calls.map(([input]) => String(input));
+      expect(urls).toEqual([
+        `https://www.simap.ch/api/publications/v2/project/${PROJECT_ID}/project-header`,
+      ]);
+      expect(result).toBeInstanceOf(ToolResult);
+      expect((result as ToolResult).result.isError).toBe(true);
+      expect(JSON.stringify((result as ToolResult).result.content)).toContain(
+        "not a valid UUID"
+      );
+    }
+  );
+
   it("returns a not-found error when the project does not exist", async () => {
     stubFetch({ error: "not found" }, 404);
 
