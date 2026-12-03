@@ -288,3 +288,60 @@ describe("resolveLatestPublicationId", () => {
     ).toBeUndefined();
   });
 });
+
+describe("get_tender_details handler — with publicationId", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** Answers the header and details requests with the given statuses. */
+  function stubFetch(headerStatus: number, detailsStatus: number): void {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        const url = String(input);
+        if (url.includes("/publication-details/")) {
+          return jsonResponse({ error: "details" }, detailsStatus);
+        }
+        return jsonResponse({ error: "header" }, headerStatus);
+      })
+    );
+  }
+
+  it("returns a not-found error when both the header and the details are missing", async () => {
+    stubFetch(404, 404);
+
+    const result = await handler({
+      projectId: PROJECT_ID,
+      publicationId: PUBLICATION_ID,
+      lang: "en",
+      fullRaw: false,
+    });
+
+    expect(result).toBeInstanceOf(ToolResult);
+    expect((result as ToolResult).result.isError).toBe(true);
+    expect(JSON.stringify((result as ToolResult).result.content)).toContain(
+      "not found on simap (while retrieving tender details)"
+    );
+  });
+
+  it("reports an error other than 404 instead of treating it as missing data", async () => {
+    stubFetch(400, 404);
+
+    const result = await handler({
+      projectId: PROJECT_ID,
+      publicationId: PUBLICATION_ID,
+      lang: "en",
+      fullRaw: false,
+    });
+
+    expect(result).toBeInstanceOf(ToolResult);
+    expect((result as ToolResult).result.isError).toBe(true);
+    expect(JSON.stringify((result as ToolResult).result.content)).toContain("HTTP 400");
+  });
+});

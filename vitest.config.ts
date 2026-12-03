@@ -10,10 +10,10 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.ts"],
       reporter: ["text", "html"],
-      // Floor, not target: a little under the measured values (81 / 72 / 88 /
-      // 81), so a real drop fails while a small difference between Node
-      // versions does not. Raise them when coverage rises.
-      thresholds: { statements: 79, branches: 70, functions: 85, lines: 79 },
+      // Floor, not target: a little under the measured values (99.7 / 97.5 /
+      // 99.1 / 100), so a real drop fails while a small difference between
+      // Node versions does not. Raise them when coverage rises.
+      thresholds: { statements: 97, branches: 95, functions: 97, lines: 97 },
     },
   },
 });

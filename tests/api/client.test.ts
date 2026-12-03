@@ -599,4 +599,22 @@ describe("SimapClient.get caching", () => {
     const logged = spy.mock.calls.map((c) => String(c[0]));
     expect(logged.filter((l) => l.includes("GET /ref (cache hit)"))).toHaveLength(1);
   });
+
+  it("logs the full URL of a cache hit when SIMAP_MCP_DEBUG=1", async () => {
+    process.env.SIMAP_MCP_DEBUG = "1";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ ok: true }))
+    );
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const client = newClient();
+
+    await client.get("/ref", { cacheTtlMs: 60_000, params: { q: "x" } });
+    await client.get("/ref", { cacheTtlMs: 60_000, params: { q: "x" } });
+
+    const logged = spy.mock.calls.map((c) => String(c[0]));
+    expect(
+      logged.filter((l) => l.endsWith(`GET /ref → ${BASE}/ref?q=x (cache hit)`))
+    ).toHaveLength(1);
+  });
 });

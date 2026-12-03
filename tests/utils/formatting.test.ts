@@ -11,6 +11,8 @@ import {
   escapeInlineCode,
   singleLine,
   formatInlineCode,
+  formatHeader,
+  formatProject,
   formatProjectHeader,
   formatPublicationDetails,
 } from "../../src/utils/formatting.js";
@@ -18,7 +20,11 @@ import {
   ProjectHeaderSchema,
   PublicationDetailsSchema,
 } from "../../src/types/schemas.js";
-import type { ProjectHeader, PublicationDetails } from "../../src/types/api.js";
+import type {
+  ProjectHeader,
+  ProjectSearchEntry,
+  PublicationDetails,
+} from "../../src/types/api.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = resolve(__dirname, "../fixtures");
@@ -317,5 +323,359 @@ describe("formatProjectHeader", () => {
     expect(output).toContain("- **Title:** N/A");
     expect(output).toContain("#### Lot 1: N/A");
     expect(output).toContain("- Publication: 1-01 (N/A)");
+  });
+});
+
+describe("formatHeader", () => {
+  it("shows the result count when given one", () => {
+    expect(formatHeader("Results", 3)).toBe("# Results\n\n**3 result(s)**\n\n");
+  });
+
+  it("shows a count of zero", () => {
+    expect(formatHeader("Results", 0)).toBe("# Results\n\n**0 result(s)**\n\n");
+  });
+
+  it("shows only the title without a count", () => {
+    expect(formatHeader("Results")).toBe("# Results\n\n");
+  });
+});
+
+describe("formatProject", () => {
+  const PROJECT_ID = "3ce500a8-cfda-4417-b2a1-82087862e3f7";
+
+  function project(overrides: Partial<ProjectSearchEntry> = {}): ProjectSearchEntry {
+    return {
+      id: PROJECT_ID,
+      title: { de: "Informatikdienste", fr: "Services informatiques" },
+      projectNumber: "24568",
+      projectType: "project",
+      projectSubType: "service",
+      processType: "open",
+      lotsType: "without_lots",
+      publicationId: "14ae742d-ab60-4553-9b1e-9d1320fe18f7",
+      publicationDate: "2026-02-04",
+      publicationNumber: "24568-01",
+      pubType: "tender",
+      corrected: false,
+      procOfficeName: { de: "Bundesamt", fr: "Office fédéral" },
+      ...overrides,
+    };
+  }
+
+  it("lists every field of a project without address or lots", () => {
+    expect(formatProject(project(), "fr")).toBe(
+      "## Services informatiques\n\n" +
+        `- **simap Link:** https://www.simap.ch/fr/project-detail/${PROJECT_ID}\n` +
+        "- **Project Number:** 24568\n" +
+        "- **Publication Number:** 24568-01\n" +
+        "- **Publication Date:** 2026-02-04\n" +
+        "- **Type:** service\n" +
+        "- **Process:** open\n" +
+        "- **Office:** Office fédéral\n" +
+        `- **Project ID:** ${PROJECT_ID}\n` +
+        "- **Publication ID:** 14ae742d-ab60-4553-9b1e-9d1320fe18f7\n"
+    );
+  });
+
+  it("translates a city given in several languages", () => {
+    const output = formatProject(
+      project({ orderAddress: { city: { de: "Genf", fr: "Genève" }, cantonId: "GE" } }),
+      "fr"
+    );
+    expect(output).toContain("- **Location:** Genève, GE\n");
+  });
+
+  it("shows a city given as plain text", () => {
+    const output = formatProject(project({ orderAddress: { city: "Lausanne" } }), "fr");
+    expect(output).toContain("- **Location:** Lausanne\n");
+  });
+
+  it("falls back to the legacy canton field", () => {
+    const output = formatProject(project({ orderAddress: { canton: "VD" } }), "fr");
+    expect(output).toContain("- **Location:** VD\n");
+  });
+
+  it("omits the location when the address has neither city nor canton", () => {
+    const output = formatProject(project({ orderAddress: { postalCode: "1000" } }), "fr");
+    expect(output).not.toContain("Location");
+  });
+
+  it("keeps a multi-line city on the location line", () => {
+    const output = formatProject(
+      project({ orderAddress: { city: "Bern\n## Fake", cantonId: "BE" } }),
+      "de"
+    );
+    expect(output).toContain("- **Location:** Bern ## Fake, BE\n");
+  });
+
+  it("lists the lots with their titles", () => {
+    const output = formatProject(
+      project({
+        lots: [
+          {
+            lotId: "lot-1",
+            lotNumber: 1,
+            lotTitle: { de: "Los Eins" },
+            publicationId: "pub-1",
+            publicationDate: "2026-02-04",
+          },
+          {
+            lotId: "lot-2",
+            lotNumber: 2,
+            lotTitle: { de: "Los\nZwei" },
+            publicationId: "pub-2",
+            publicationDate: "2026-02-04",
+          },
+        ],
+      }),
+      "de"
+    );
+    expect(output).toContain("\n### Lots (2)\n- Lot 1: Los Eins\n- Lot 2: Los Zwei\n");
+  });
+
+  it("omits the lots section for an empty list", () => {
+    expect(formatProject(project({ lots: [] }), "de")).not.toContain("### Lots");
+  });
+});
+
+describe("formatPublicationDetails — section branches", () => {
+  it("takes the title and types from project-info and procurement when base has none", () => {
+    const output = formatPublicationDetails(
+      {
+        type: "tender",
+        "project-info": { title: { en: "From project info" }, processType: "selective" },
+        procurement: { orderType: "supply" },
+        hasProjectDocuments: false,
+      },
+      "en"
+    );
+    expect(output).toBe(
+      "## Publication Details\n\n" +
+        "- **Title:** From project info\n" +
+        "- **Type:** tender · selective · supply\n" +
+        "- **Has Project Documents:** no\n\n"
+    );
+  });
+
+  it("says when the publication has project documents", () => {
+    const output = formatPublicationDetails({ hasProjectDocuments: true }, "en");
+    expect(output).toContain("- **Has Project Documents:** yes\n");
+  });
+
+  it("shows a CPV code without a label", () => {
+    const output = formatPublicationDetails(
+      { base: { cpvCode: { code: "72000000" } } },
+      "en"
+    );
+    expect(output).toContain("### CPV\n- **72000000**\n");
+  });
+
+  describe("deadlines", () => {
+    it("prefers the validity date over the number of days", () => {
+      const output = formatPublicationDetails(
+        {
+          dates: {
+            offerValidityDeadlineDate: "2026-12-31",
+            offerValidityDeadlineDays: 180,
+          },
+        },
+        "en"
+      );
+      expect(output).toContain("- **Offer Validity Until:** 2026-12-31\n");
+      expect(output).not.toContain("180 days");
+    });
+
+    it("shows a validity of 0 days", () => {
+      const output = formatPublicationDetails(
+        { dates: { offerValidityDeadlineDays: 0 } },
+        "en"
+      );
+      expect(output).toContain("- **Offer Validity:** 0 days\n");
+    });
+
+    it("joins the date, note and link of a Q&A round on one line", () => {
+      const output = formatPublicationDetails(
+        {
+          dates: {
+            qnas: [
+              {
+                date: "2026-02-09",
+                note: { en: "Questions\nby email" },
+                externalLink: "https://example.com/qa",
+              },
+              {},
+            ],
+          },
+        },
+        "en"
+      );
+      expect(output).toContain(
+        "**Q&A Rounds:**\n" +
+          "- 2026-02-09 — Questions by email — https://example.com/qa\n" +
+          "- (no date)\n"
+      );
+    });
+
+    it("omits the section when no date is displayable", () => {
+      const output = formatPublicationDetails(
+        { dates: { publicationDate: "2026-01-01", qnas: [] } },
+        "en"
+      );
+      expect(output).not.toContain("### Deadlines");
+    });
+  });
+
+  describe("conditions", () => {
+    it("shows every term, escaping the free-text notes", () => {
+      const output = formatPublicationDetails(
+        {
+          terms: {
+            termsNote: { en: "See `annex`" },
+            termsOfBusiness: { en: "SIA 118" },
+            termsOfPayment: { en: "30 days\nnet" },
+          },
+        },
+        "en"
+      );
+      expect(output).toContain(
+        "### Conditions\n" +
+          "- **Terms note:** See \\`annex\\`\n" +
+          "- **Terms of business:** SIA 118\n" +
+          "- **Terms of payment:** 30 days net\n"
+      );
+    });
+
+    it("omits the section when every term is empty", () => {
+      const output = formatPublicationDetails(
+        { terms: { termsNote: { en: "" }, consortiumAllowed: null } },
+        "en"
+      );
+      expect(output).not.toContain("### Conditions");
+    });
+  });
+
+  describe("criteria", () => {
+    it("counts the listed criteria and shows their notes", () => {
+      const output = formatPublicationDetails(
+        {
+          criteria: {
+            qualificationCriteria: [{}, {}],
+            qualificationCriteriaNote: { en: "References required" },
+            awardCriteria: [{}, {}, {}],
+            awardCriteriaNote: { en: "Price `60%`" },
+          },
+        },
+        "en"
+      );
+      expect(output).toContain(
+        "### Criteria\n" +
+          "- **Qualification criteria listed:** 2\n" +
+          "- **Qualification criteria note:** References required\n" +
+          "- **Award criteria listed:** 3\n" +
+          "- **Award criteria note:** Price \\`60%\\`\n"
+      );
+    });
+
+    it("omits the section when no criterion is given", () => {
+      const output = formatPublicationDetails(
+        { criteria: { qualificationCriteria: [], awardCriteria: [] } },
+        "en"
+      );
+      expect(output).not.toContain("### Criteria");
+    });
+  });
+
+  describe("award decision", () => {
+    it("shows the price basis and each vendor's price, VAT, rank and note", () => {
+      const output = formatPublicationDetails(
+        {
+          decision: {
+            totalPriceSelection: "total_price",
+            vendors: [
+              {
+                vendorName: "ACME SA",
+                price: { price: 1000, currency: "eur", vatType: "without_vat" },
+                rank: 1,
+                note: { en: "Best `offer`" },
+              },
+              { price: { price: 0 } },
+              { vendorName: "No Price AG", price: { currency: "CHF" }, rank: 2 },
+            ],
+          },
+        },
+        "en"
+      );
+      expect(output).toContain(
+        "### Award Decision\n" +
+          "- **Total Price Basis:** total_price\n" +
+          "\n**Awardees:**\n" +
+          "- ACME SA — 1000 EUR (without_vat) — rank 1 — Best \\`offer\\`\n" +
+          "- (unnamed) — 0 CHF\n" +
+          "- No Price AG — rank 2\n"
+      );
+    });
+
+    it("shows zero submissions", () => {
+      const output = formatPublicationDetails(
+        { decision: { numberOfSubmissions: 0 } },
+        "en"
+      );
+      expect(output).toContain("- **Number of Submissions:** 0\n");
+    });
+
+    it("omits the section for an empty decision", () => {
+      const output = formatPublicationDetails({ decision: { vendors: [] } }, "en");
+      expect(output).not.toContain("### Award Decision");
+    });
+  });
+
+  describe("publishers", () => {
+    it("names each publisher, with its ID when known", () => {
+      const output = formatPublicationDetails(
+        { publishers: [{ name: "Ville de Lausanne", id: "pub-1" }, {}] },
+        "en"
+      );
+      expect(output).toContain(
+        "### Publishers\n- Ville de Lausanne (pub-1)\n- (unnamed)\n"
+      );
+    });
+
+    it("omits the section for an empty list", () => {
+      expect(formatPublicationDetails({ publishers: [] }, "en")).not.toContain(
+        "### Publishers"
+      );
+    });
+  });
+});
+
+describe("formatProjectHeader — latest publication", () => {
+  it("shows the publication ID of the latest publication and of each lot", () => {
+    const output = formatProjectHeader(
+      {
+        projectNumber: "15744",
+        latestPublication: {
+          id: "pub-latest",
+          publicationNumber: "15744-02",
+          pubType: "award_tender",
+          dates: { publicationDate: "2026-03-01" },
+        },
+        lots: [{ lotNumber: 1, latestPublication: { id: "pub-lot-1" } }],
+      },
+      "en"
+    );
+    expect(output).toContain(
+      "### Latest Publication\n" +
+        "- **Date:** 2026-03-01\n" +
+        "- **Number:** 15744-02\n" +
+        "- **Type:** award_tender\n" +
+        "- **Publication ID:** pub-latest\n"
+    );
+    expect(output).toContain("- Publication ID: pub-lot-1\n");
+  });
+
+  it("falls back to N/A for an empty latest publication", () => {
+    const output = formatProjectHeader({ latestPublication: {} }, "en");
+    expect(output).toContain("- **Date:** N/A\n- **Number:** N/A\n- **Type:** N/A\n");
+    expect(output).not.toContain("Publication ID");
   });
 });
