@@ -283,6 +283,12 @@ export class SimapClient {
  * Builds a URL with query parameters. Array values are emitted as repeated
  * `?key=v1&key=v2` pairs; undefined values are skipped.
  *
+ * The endpoint must be requested exactly as written. The URL parser resolves
+ * dot segments (`..`, `%2e%2e`, `..\`), so an endpoint built from an ID that
+ * holds one would leave the base path (`/api/x/../../other` is `/other`), and
+ * it percent-encodes `?` and `#`. Both mean a value that is not an ID reached
+ * the path: the request is refused instead of being sent somewhere else.
+ *
  * Exported (not a private method) so it can be unit-tested directly.
  */
 export function buildUrl(
@@ -291,7 +297,14 @@ export function buildUrl(
   params?: Record<string, string | string[] | undefined>
 ): string {
   const url = new URL(baseUrl);
-  url.pathname = url.pathname.replace(/\/$/, "") + endpoint;
+  const path = url.pathname.replace(/\/$/, "") + endpoint;
+  url.pathname = path;
+  if (!endpoint.startsWith("/") || url.pathname !== path) {
+    // The endpoint only: query values stay out of the logs (see SECURITY.md).
+    throw new Error(
+      `Refusing to request an endpoint that is not a plain path: ${JSON.stringify(endpoint)}`
+    );
+  }
 
   if (params) {
     for (const [key, value] of Object.entries(params)) {

@@ -14,15 +14,16 @@ import { formatProjectHeader, formatPublicationDetails } from "../utils/formatti
 import { toToolErrorResult, toolErrorResult } from "../utils/errors.js";
 import { registerTool } from "../utils/register-tool.js";
 
+/** A publication ID, whether the caller or simap supplies it. */
+const publicationIdSchema = z.string().uuid();
+
 /**
  * Schema for get_tender_details parameters.
  * Exported so tests can import the source of truth.
  */
 export const getTenderDetailsInputSchema = z.object({
   projectId: z.string().uuid().describe("Project ID (UUID)"),
-  publicationId: z
-    .string()
-    .uuid()
+  publicationId: publicationIdSchema
     .optional()
     .describe(
       "Publication ID (UUID). Defaults to the project's latest publication when omitted."
@@ -116,6 +117,16 @@ export async function handler(params: GetTenderDetailsInput) {
       if (!latestId) {
         return toolErrorResult(
           `Project ${projectId} has no publication yet, so there are no tender details to show.`
+        );
+      }
+      // This ID comes from simap's answer, not from the validated arguments:
+      // hold it to the same rule before it goes into a URL path.
+      if (!publicationIdSchema.safeParse(latestId).success) {
+        console.error(
+          `get_tender_details: simap returned a publication ID that is not a UUID for project ${projectId}`
+        );
+        return toolErrorResult(
+          `simap returned a publication ID for project ${projectId} that is not a valid UUID, so its details were not requested.`
         );
       }
       details = await fetchDetails(latestId);

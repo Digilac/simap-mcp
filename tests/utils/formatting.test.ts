@@ -9,6 +9,7 @@ import { dirname, resolve } from "node:path";
 import {
   buildSimapUrl,
   escapeInlineCode,
+  singleLine,
   formatInlineCode,
   formatProjectHeader,
   formatPublicationDetails,
@@ -83,6 +84,34 @@ describe("escapeInlineCode", () => {
 
   it("should return empty string for empty input", () => {
     expect(escapeInlineCode("")).toBe("");
+  });
+});
+
+describe("singleLine", () => {
+  it("should turn every kind of line break into a space", () => {
+    expect(singleLine("a\nb\r\nc\rd\u2028e\u2029f\u0085g\vh\fi")).toBe(
+      "a b c d e f g h i"
+    );
+  });
+
+  it("should collapse a run of line breaks into one space", () => {
+    expect(singleLine("a\n\n\r\n\u2028b")).toBe("a b");
+  });
+
+  it("should change nothing else, so text is quoted as published", () => {
+    const text = "Lot 2 — `C:\\plans` *50%* #3 [x](y) <b> | 1'000.00 CHF";
+    expect(singleLine(text)).toBe(text);
+  });
+
+  it("should return empty string for empty input", () => {
+    expect(singleLine("")).toBe("");
+  });
+});
+
+describe("escapeInlineCode and formatInlineCode line breaks", () => {
+  it("should collapse the Unicode line breaks too", () => {
+    expect(escapeInlineCode("a\u2028b\u2029c\u0085d")).toBe("a b c d");
+    expect(formatInlineCode("a\u2028# b\vc")).toBe("`a # b c`");
   });
 });
 

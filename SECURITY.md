@@ -41,7 +41,7 @@ A change that breaks one of these is a security change, whatever its size:
 3. **No credentials.** It reads, stores and sends no API key, token or password.
 4. **No local side effects.** It writes no file and starts no process. The only file it reads is its own `package.json`.
 5. **stdout is the protocol.** Logs go to stderr. Query values (search terms, filters) are logged only under `SIMAP_MCP_DEBUG`. The default logs hold the endpoint path, which includes tender and publication IDs, and on failure the raw error, which can quote part of simap's response.
-6. **User input is validated before use.** Tool arguments are parsed by Zod, and user-supplied IDs placed in a URL path are validated as UUIDs.
+6. **User input is validated before use.** Tool arguments are parsed by Zod, and every ID placed in a URL path is validated as a UUID, whether the user or a simap response supplies it.
 7. **Read-only tools.** Every tool only reads public data and is advertised with `readOnlyHint`.
 8. **Releases come from `main`.** Only `.github/workflows/release.yml` publishes: to npm on a push to `main`, with provenance, and to the MCP Registry from `main` only (a manual run on any other branch stops before it publishes). These checks live in the workflow file, so they bind anyone who cannot edit it. Maintainers with write access can edit it and are trusted; what constrains them is held by GitHub and npm, not by this repository (see the [threat model](./docs/security/threat-model.md#trust-boundaries)).
 
@@ -55,7 +55,7 @@ Report anything that breaks an invariant above. As a guide to severity:
 
 Known and accepted, so not reportable on their own (the [threat model](./docs/security/threat-model.md#known-limits-and-accepted-risks) has the full list):
 
-- **Instructions hidden in tender text.** Tenders are third-party content and are passed to the model as they are. The tools are read-only, which limits what such text can make this server do. Report it if you find a way to make this server do more than read simap.
+- **Instructions hidden in tender text.** Tenders are third-party content and are passed to the model as written, each field on one line. The tools are read-only, which limits what such text can make this server do. Report it if you find a way to make this server do more than read simap.
 - **simap availability and data accuracy.** This project does not operate simap.ch.
 - **Weaknesses of the MCP host** that runs the server.
 

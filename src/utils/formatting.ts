@@ -13,6 +13,30 @@ import { getTranslation } from "./translation.js";
 const SIMAP_BASE_URL = "https://www.simap.ch";
 
 /**
+ * Runs of line breaks: the two CommonMark knows (`\n`, `\r`) and the other
+ * characters a reader may take for one (vertical tab, form feed, NEL, and the
+ * Unicode line and paragraph separators).
+ */
+const LINE_BREAKS = /[\r\n\v\f\u0085\u2028\u2029]+/g;
+
+/**
+ * Keeps free text from simap on the line of the field that shows it.
+ *
+ * Titles, names, notes and links are written by tender publishers. The tools
+ * return Markdown whose headings and `- **Field:**` lines the model reads as
+ * the tool's own structure, so text that kept its line breaks could add such
+ * lines: a second tender in a search result, an award section in a call for
+ * tenders. Line breaks become a space; nothing else changes, so the text is
+ * still quoted as published.
+ *
+ * Use it for every simap string a publisher can write. User input goes through
+ * {@link formatInlineCode} or {@link escapeInlineCode} instead.
+ */
+export function singleLine(value: string): string {
+  return value.replace(LINE_BREAKS, " ");
+}
+
+/**
  * Defensively escapes user input for embedding into inline Markdown *prose*
  * (i.e. plain text in list items, paragraphs — NOT inside a code span).
  *
@@ -25,10 +49,7 @@ const SIMAP_BASE_URL = "https://www.simap.ch";
  * escaping does nothing there.
  */
 export function escapeInlineCode(value: string): string {
-  return value
-    .replace(/\\/g, "\\\\")
-    .replace(/`/g, "\\`")
-    .replace(/[\r\n]+/g, " ");
+  return value.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(LINE_BREAKS, " ");
 }
 
 /**
@@ -52,7 +73,7 @@ export function escapeInlineCode(value: string): string {
  *   formatInlineCode("a``b")       → "```a``b```"
  */
 export function formatInlineCode(value: string): string {
-  const cleaned = value.replace(/[\r\n]+/g, " ");
+  const cleaned = singleLine(value);
   if (cleaned === "") return "` `";
 
   const runs = cleaned.match(/`+/g) ?? [];
@@ -73,8 +94,8 @@ export function buildSimapUrl(projectId: string, lang: Language): string {
  * Formats a project search entry for display.
  */
 export function formatProject(project: ProjectSearchEntry, lang: Language): string {
-  const title = getTranslation(project.title, lang);
-  const procOffice = getTranslation(project.procOfficeName, lang);
+  const title = singleLine(getTranslation(project.title, lang));
+  const procOffice = singleLine(getTranslation(project.procOfficeName, lang));
   const simapUrl = buildSimapUrl(project.id, lang);
 
   let result = `## ${title}\n\n`;
@@ -96,14 +117,14 @@ export function formatProject(project: ProjectSearchEntry, lang: Language): stri
         : addr.city;
     const canton = addr.cantonId || addr.canton;
     if (city || canton) {
-      result += `- **Location:** ${[city, canton].filter(Boolean).join(", ")}\n`;
+      result += `- **Location:** ${singleLine([city, canton].filter(Boolean).join(", "))}\n`;
     }
   }
 
   if (project.lots && project.lots.length > 0) {
     result += `\n### Lots (${project.lots.length})\n`;
     for (const lot of project.lots) {
-      result += `- Lot ${lot.lotNumber}: ${getTranslation(lot.lotTitle, lang)}\n`;
+      result += `- Lot ${lot.lotNumber}: ${singleLine(getTranslation(lot.lotTitle, lang))}\n`;
     }
   }
 
@@ -128,7 +149,7 @@ export function formatProjectHeader(
   const title =
     header.latestPublication?.title ??
     header.lots?.find((lot) => lot.latestPublication?.title)?.latestPublication?.title;
-  result += `- **Title:** ${getTranslation(title, lang) || "N/A"}\n`;
+  result += `- **Title:** ${singleLine(getTranslation(title, lang)) || "N/A"}\n`;
   result += `- **Type:** ${header.projectSubType || "N/A"}\n`;
   result += `- **Process:** ${header.processType || "N/A"}\n`;
 
@@ -146,7 +167,7 @@ export function formatProjectHeader(
   if (header.lots && header.lots.length > 0) {
     result += `\n### Lots (${header.lots.length})\n`;
     for (const lot of header.lots) {
-      result += `\n#### Lot ${lot.lotNumber}: ${getTranslation(lot.title, lang) || "N/A"}\n`;
+      result += `\n#### Lot ${lot.lotNumber}: ${singleLine(getTranslation(lot.title, lang)) || "N/A"}\n`;
       if (lot.latestPublication) {
         const pub = lot.latestPublication;
         result += `- Publication: ${pub.publicationNumber || "N/A"} (${pub.dates?.publicationDate || "N/A"})\n`;
@@ -220,7 +241,7 @@ function formatPublicationInfoSection(
   const typeLine = [details.type, processType, orderType].filter(Boolean).join(" · ");
 
   let out = `## Publication Details\n\n`;
-  if (title) out += `- **Title:** ${title}\n`;
+  if (title) out += `- **Title:** ${singleLine(title)}\n`;
   if (base?.publicationNumber) {
     out += `- **Publication Number:** ${base.publicationNumber}\n`;
   }
@@ -248,7 +269,7 @@ function formatCpvSection(details: PublicationDetails, lang: Language): string |
     ? details.base.cpvCode
     : details.procurement?.cpvCode;
   if (!cpv || !cpv.code) return null;
-  const label = cpv.label ? getTranslation(cpv.label, lang) : "";
+  const label = cpv.label ? singleLine(getTranslation(cpv.label, lang)) : "";
   let out = `### CPV\n`;
   out += label ? `- **${cpv.code}** — ${label}\n` : `- **${cpv.code}**\n`;
   return out;
@@ -292,7 +313,7 @@ function formatDeadlinesSection(
     for (const q of qnas) {
       const note = q.note ? getTranslation(q.note, lang) : "";
       const parts = [q.date, note, q.externalLink].filter(Boolean).join(" — ");
-      out += `- ${parts || "(no date)"}\n`;
+      out += `- ${singleLine(parts) || "(no date)"}\n`;
     }
   }
   return out;
@@ -435,7 +456,7 @@ function formatAwardDecisionSection(
   if (vendors.length > 0) {
     out += `\n**Awardees:**\n`;
     for (const v of vendors) {
-      const name = v.vendorName || "(unnamed)";
+      const name = singleLine(v.vendorName || "(unnamed)");
       let line = `- ${name}`;
       if (v.price?.price != null) {
         const currency = (v.price.currency || "CHF").toUpperCase();
@@ -460,7 +481,7 @@ function formatPublishersSection(details: PublicationDetails): string | null {
   if (publishers.length === 0) return null;
   let out = `### Publishers\n`;
   for (const p of publishers) {
-    const name = p.name || "(unnamed)";
+    const name = singleLine(p.name || "(unnamed)");
     const id = p.id ? ` (${p.id})` : "";
     out += `- ${name}${id}\n`;
   }
