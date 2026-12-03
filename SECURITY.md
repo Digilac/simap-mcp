@@ -55,7 +55,7 @@ Report anything that breaks an invariant above. As a guide to severity:
 
 Known and accepted, so not reportable on their own (the [threat model](./docs/security/threat-model.md#known-limits-and-accepted-risks) has the full list):
 
-- **Instructions hidden in tender text.** Tenders are third-party content and are passed to the model as they are. The tools are read-only, which limits what such text can make this server do. Report it if you find a way to make this server do more than read simap.
+- **Instructions hidden in tender text.** Tenders are third-party content and are passed to the model as written, each field on one line. The tools are read-only, which limits what such text can make this server do. Report it if you find a way to make this server do more than read simap.
 - **simap availability and data accuracy.** This project does not operate simap.ch.
 - **Weaknesses of the MCP host** that runs the server.
 

@@ -12,7 +12,7 @@ import { z } from "zod";
 import { REFERENCE_DATA_TTL_MS, simap } from "../../api/client.js";
 import { CodeTreeResponseSchema } from "../../types/schemas.js";
 import { toToolErrorResult } from "../../utils/errors.js";
-import { formatInlineCode } from "../../utils/formatting.js";
+import { formatInlineCode, singleLine } from "../../utils/formatting.js";
 import { registerTool } from "../../utils/register-tool.js";
 import { getTranslation } from "../../utils/translation.js";
 
@@ -86,7 +86,7 @@ export function defineSearchCodesTool(config: SearchCodesToolConfig) {
       let result = `# ${acronym} Codes for ${formatInlineCode(query)}\n\n`;
       result += `${codes.length} result(s) found.\n\n`;
       for (const item of codes) {
-        result += `- **${item.code}** - ${getTranslation(item.label, lang)}\n`;
+        result += `- **${item.code}** - ${singleLine(getTranslation(item.label, lang))}\n`;
       }
       result += `\n${config.footer}`;
 
@@ -154,7 +154,7 @@ export function defineBrowseTreeTool(config: BrowseTreeToolConfig) {
       for (const item of data.codes) {
         // List endpoints flag parents with `hasChildren`; they send no `codes`.
         const hasChildren = item.hasChildren === true || (item.codes?.length ?? 0) > 0;
-        const label = getTranslation(item.label, lang);
+        const label = singleLine(getTranslation(item.label, lang));
         result += `- **${item.code}** - ${label}${hasChildren ? " 📂" : ""}\n`;
       }
       result += `\n*Use ${name} with a parent code to see its subcategories.*`;
