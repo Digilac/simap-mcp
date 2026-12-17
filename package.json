@@ -49,7 +49,7 @@
   "author": "Digilac",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22"
   },
   "bugs": {
     "url": "https://github.com/Digilac/simap-mcp/issues"

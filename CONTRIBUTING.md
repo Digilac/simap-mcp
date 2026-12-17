@@ -26,7 +26,7 @@ For a security problem, do not open an issue: use the private report described i
 
 ### Prerequisites
 
-- Node.js 22+
+- Node.js 22.22+
 - npm
 - Git
 
