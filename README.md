@@ -43,7 +43,7 @@ Developed by [Digilac](https://www.digilac.ch/).
 ## Prerequisites
 
 - An MCP-compatible client — **[Claude Desktop](#claude-desktop-recommended) is the easiest** if you are not a developer.
-- **Node.js ≥ 22** — _only_ for clients that do not bundle it. Claude Desktop ships with its own Node.js, so there is nothing to install. For every other client, get it from [nodejs.org](https://nodejs.org/) (pick the LTS version).
+- **Node.js ≥ 22.22** — _only_ for clients that do not bundle it. Claude Desktop ships with its own Node.js, so there is nothing to install. For every other client, get it from [nodejs.org](https://nodejs.org/) (pick the LTS version).
 - No simap account, no API key, no payment — the simap API is public and read-only.
 
 ## Installation & Configuration
