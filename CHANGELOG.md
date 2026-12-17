@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+### Minor Changes
+
+- [#167](https://github.com/Digilac/simap-mcp/pull/167) [`6d0b92a`](https://github.com/Digilac/simap-mcp/commit/6d0b92a52cdff76ef545c85353d031ee2f81b203) Thanks [@dependabot](https://github.com/apps/dependabot)! - `engines.node`: the minimum Node.js version is now 22.22 (was 22). `@prefecthq/fastmcp-ts` 1.18 declares `engines.node` `>=22.22`, so installing on Node.js 22.0–22.21 with `engine-strict` would fail. README and CONTRIBUTING now state the same minimum.
+
 ## 1.7.2
 
 ### Patch Changes
