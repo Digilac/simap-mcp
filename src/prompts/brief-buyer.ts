@@ -113,7 +113,7 @@ ${steps.join("\n")}
 
 ## Briefing
 
-Start with one sentence: how many awards you read, and their oldest and newest publication dates. If the last page of awards still gave a \`lastItem\`, say that there may be older ones you did not read${focus ? "" : ", and that this prompt goes further back with a line of business as `focus`"}. If simap returns no award, say so and leave out the sections that need them.
+Start with one sentence: how many awards you read, and their oldest and newest publication dates. If the last page of awards still gave a \`lastItem\`, say that there may be older ones you did not read${focus ? "" : ", and that this prompt goes further back with a line of business as `focus`"}. If simap returns no award, say so${projectId ? ", offer to look at the whole institution instead," : ""} and leave out the sections that need them.
 
 ${sections.join("\n\n")}
 

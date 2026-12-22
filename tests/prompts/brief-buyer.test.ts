@@ -47,6 +47,7 @@ describe("brief_buyer", () => {
       // Two offices can have almost the same name: only the ID is safe.
       expect(byLink).toContain("Its ID is `base.procOfficeId`");
       expect(byLink).not.toContain("Name the offices");
+      expect(byLink).toContain("offer to look at the whole institution instead");
       expect(byLink).not.toContain("list_institutions");
       expect(byLink).toContain("### 6. The tender you started from");
       // Without it, the tool opens the newest lot instead of the one compared.
