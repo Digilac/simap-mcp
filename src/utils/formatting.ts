@@ -448,25 +448,20 @@ function formatLotName(lot: Fields, lang: Language): string {
     .join(" — ");
 }
 
-/** How many vendors there are, then their names. */
-function formatVendors(label: string, value: unknown, lang: Language): string {
-  const names = toList(value)
-    .map(({ vendorName }) => plainText(vendorName, lang))
-    .filter(Boolean);
-  if (names.length === 0) return "";
-  return line(label, String(names.length)) + names.map((n) => `  - ${n}\n`).join("");
-}
-
 /**
  * Renders what the publication announces besides a call for tenders: the notice
  * of an offering phase, what a correction changed, why a project was abandoned
- * or revoked, and who was selected or invited.
+ * or revoked, and who was selected.
  */
 function formatStatusSections(details: PublicationDetails, lang: Language): string[] {
   const correction = toFields(details.correction);
   const abandonment = toFields(details.abandonment);
   const revocation = toFields(details.revocation);
   const selection = toFields(details["participant-selection"]);
+  const participants = toList(selection.vendors)
+    .map(({ vendorName }) => plainText(vendorName, lang))
+    .filter(Boolean)
+    .map((name) => `  - ${name}\n`);
   // Says how long, and where, the decision can be appealed.
   const remedies = (source: Fields) =>
     line("Remedies notice", plainText(source.remediesNotice, lang));
@@ -487,13 +482,10 @@ function formatStatusSections(details: PublicationDetails, lang: Language): stri
       remedies(revocation),
     "Participant Selection":
       line("Note", plainText(selection.participantSelectionNote, lang)) +
-      formatVendors("Selected participants", selection.vendors, lang) +
+      (participants.length > 0
+        ? `- **Selected participants:** ${participants.length}\n${participants.join("")}`
+        : "") +
       remedies(selection),
-    "Invited Vendors": formatVendors(
-      "Invited vendors",
-      toFields(details.invitedVendors).vendors,
-      lang
-    ),
   };
   return Object.entries(sections)
     .filter(([, body]) => body)
@@ -660,9 +652,8 @@ function formatDeadlinesSection(
     ) +
     line("Offer opening place", openingPlace.join(" ")) +
     formatFields(more, { offerOpeningNotes: "Offer opening note" }, lang) +
-    // simap excludes the day itself from the next two.
+    // simap excludes the day itself.
     line("Express interest before", formatDate(more.expressionOfInterestUntil, lang)) +
-    line("Decline the invitation before", formatDate(more.declineInvitationUntil, lang)) +
     line("Call for tenders expected on", formatDate(more.publicationDateForecast, lang)) +
     line(
       "Participation request opening",

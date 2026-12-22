@@ -929,14 +929,10 @@ describe("formatPublicationDetails — fields outside the response schema", () =
     expect(empty).not.toContain("Price range");
   });
 
-  it("shows the notice of an offering phase, the invited vendors and their dates", () => {
+  it("shows the notice of an offering phase, the CPC label and the expected date", () => {
     const output = formatPublicationDetails(
       {
         notice: { notice: { fr: "<p>Phase d'offre ouverte</p>" } },
-        invitedVendors: {
-          publishInvitedVendors: true,
-          vendors: [{ vendorName: "A SA" }],
-        },
         procurement: {
           cpcCode: {
             code: "60178cd7-4296-4b50-8d27-9d825020767c",
@@ -944,16 +940,13 @@ describe("formatPublicationDetails — fields outside the response schema", () =
           },
         } as object,
         dates: {
-          declineInvitationUntil: "2027-01-10",
           publicationDateForecast: "2027-02-01",
         } as object,
       },
       "fr"
     );
     expect(output).toContain("### Notice\n- **Text:** Phase d'offre ouverte\n");
-    expect(output).toContain("### Invited Vendors\n- **Invited vendors:** 1\n  - A SA\n");
     expect(output).toContain("### Scope\n- **CPC classification:** Bâti\n");
-    expect(output).toContain("- **Decline the invitation before:** 2027-01-10\n");
     expect(output).toContain("- **Call for tenders expected on:** 2027-02-01\n");
   });
 

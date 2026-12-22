@@ -218,7 +218,6 @@ describe("publisher text cannot add lines to the tool output", () => {
         : {
             lot: { lotNumber: 1, title: hostile },
             notice: { notice: hostile },
-            invitedVendors: { vendors: [{ vendorName: HOSTILE }] },
             correction: { remarks: hostile, correctionDiffKeys: [HOSTILE] },
             abandonment: {
               reasons: [HOSTILE],
@@ -293,7 +292,6 @@ describe("publisher text cannot add lines to the tool output", () => {
       "### Abandonment",
       "### Revocation",
       "### Participant Selection",
-      "### Invited Vendors",
       "### Scope",
       "### Lots in This Publication (1)",
       "#### Lot 1",
