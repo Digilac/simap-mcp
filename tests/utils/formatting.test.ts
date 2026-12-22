@@ -736,7 +736,7 @@ describe("formatPublicationDetails — fields outside the response schema", () =
             awardCriteriaSelection: "criteria_defined",
             awardCriteria: [
               { title: { fr: "Prix" }, weighting: 35, description: { fr: "<p>TTC</p>" } },
-              { title: { fr: "Qualité" }, weighting: 65, verification: { fr: "Tests" } },
+              { title: { fr: "Qualité" }, maxPoints: 65, verification: { fr: "Tests" } },
             ],
           },
           { lotNumber: 2, title: { fr: "Mobilier métal" } },
@@ -751,10 +751,11 @@ describe("formatPublicationDetails — fields outside the response schema", () =
         "- **Additional CPV codes:** 39130000 Bureau\n" +
         "- **Contract period:** 1080 days\n" +
         "- **Contract extension:** yes — Deux fois un an\n" +
+        "- **Variants:** not_specified\n" +
         "- **Award criteria selection:** criteria_defined\n" +
         "- **Award criteria listed:** 2\n" +
         "  - Prix — weighting 35 — TTC\n" +
-        "  - Qualité — weighting 65 — proof: Tests\n" +
+        "  - Qualité — max 65 points — proof: Tests\n" +
         "\n#### Lot 2 — Mobilier métal\n"
     );
   });
@@ -764,14 +765,17 @@ describe("formatPublicationDetails — fields outside the response schema", () =
       {
         base: { stateContractArea: true } as object,
         lot: { lotNumber: 2, title: { fr: "Terrasse" } },
-        decision: { awardDecisionJustification: { fr: "Meilleure offre" } } as object,
+        decision: {
+          awardDecisionJustification: { fr: "Meilleure offre" },
+          remediesNotice: { fr: "20 jours" },
+        } as object,
       },
       "fr"
     );
     expect(output).toContain("- **Lot:** 2 — Terrasse\n");
     expect(output).toContain("- **Under International Agreements (WTO/GPA):** yes\n");
     expect(output).toContain(
-      "### Award Decision\n- **Justification:** Meilleure offre\n"
+      "### Award Decision\n- **Justification:** Meilleure offre\n- **Remedies notice:** 20 jours\n"
     );
   });
 
@@ -782,9 +786,18 @@ describe("formatPublicationDetails — fields outside the response schema", () =
           remarks: { de: "Frist verlängert" },
           correctionDiffKeys: ["dates.offerDeadline"],
         },
-        abandonment: { reasons: ["f_due_to_changed_requirements"] },
-        revocation: { reason: { de: "Schlüsselperson fehlt" } },
-        "participant-selection": { vendors: [{ vendorName: "A AG" }, {}] },
+        abandonment: {
+          reasons: ["f_due_to_changed_requirements"],
+          remediesNotice: { de: "20 Tage" },
+        },
+        revocation: {
+          reason: { de: "Schlüsselperson fehlt" },
+          remediesNotice: { de: "20 Tage" },
+        },
+        "participant-selection": {
+          vendors: [{ vendorName: "A AG" }, {}],
+          remediesNotice: { de: "20 Tage" },
+        },
       },
       "de"
     );
@@ -792,11 +805,13 @@ describe("formatPublicationDetails — fields outside the response schema", () =
       "### Correction\n- **Remarks:** Frist verlängert\n- **Changed fields:** dates.offerDeadline\n"
     );
     expect(output).toContain(
-      "### Abandonment\n- **Reasons:** f_due_to_changed_requirements\n"
+      "### Abandonment\n- **Reasons:** f_due_to_changed_requirements\n- **Remedies notice:** 20 Tage\n"
     );
-    expect(output).toContain("### Revocation\n- **Reason:** Schlüsselperson fehlt\n");
     expect(output).toContain(
-      "### Participant Selection\n- **Selected participants:** 1\n  - A AG\n"
+      "### Revocation\n- **Reason:** Schlüsselperson fehlt\n- **Remedies notice:** 20 Tage\n"
+    );
+    expect(output).toContain(
+      "### Participant Selection\n- **Selected participants:** 1\n  - A AG\n- **Remedies notice:** 20 Tage\n"
     );
   });
 
@@ -820,20 +835,98 @@ describe("formatPublicationDetails — fields outside the response schema", () =
     );
   });
 
+  it("tells the deadline to apply from the deadline for the offers", () => {
+    const dates = {
+      offerDeadline: "2027-01-28T17:00:00+01:00",
+      offerSubmission: { dateTime: "2027-06-18T12:00:00+02:00", ignoreTime: false },
+    };
+    expect(formatPublicationDetails({ dates }, "fr")).toContain(
+      "### Deadlines\n" +
+        "- **Application Deadline:** 2027-01-28T17:00:00+01:00\n" +
+        "- **Offer Submission (selected participants):** 2027-06-18T12:00:00+02:00\n"
+    );
+    const oneStage = { ...dates, offerSubmission: null };
+    expect(formatPublicationDetails({ dates: oneStage }, "fr")).toContain(
+      "### Deadlines\n- **Submission Deadline:** 2027-01-28T17:00:00+01:00\n"
+    );
+  });
+
+  it("shows where offers are opened and where the documents are", () => {
+    const office = { name: { de: "Amt" }, city: "Bern" };
+    const output = formatPublicationDetails(
+      {
+        "project-info": {
+          stateContractArea: false,
+          procOfficeAddress: office,
+          procurementRecipientAddress: { ...office, name: { de: "Schule" } },
+          offerAddress: { reference: "Nicht öffnen" },
+          documentsLanguages: ["de"],
+          documentsLanguagesNote: { de: "Original deutsch" },
+          documentsSourceType: "documents_source_email",
+          documentsSourceEmail: "docs@example.ch",
+        } as object,
+        // `base` is there but does not carry the flag.
+        base: {},
+        dates: {
+          publicOfferOpening: "yes",
+          offerOpeningPostalCode: "6430",
+          offerOpeningCity: { de: "Schwyz" },
+          offerOpeningNotes: { de: "2. Stock" },
+          offerValidityNotes: { de: "Ein Jahr" },
+        } as object,
+        criteria: {
+          weightedQualificationCriteriaInDocuments: "yes",
+          weightedQualificationCriteriaNote: { de: "Siehe `A`" },
+        } as object,
+      },
+      "de"
+    );
+    for (const expected of [
+      "- **Contracting Authority:** Amt, Bern\n- **Procurement Recipient:** Schule, Bern\n",
+      "- **Under International Agreements (WTO/GPA):** no\n",
+      "- **Offer reference:** Nicht öffnen\n",
+      "- **Document languages:** de — Original deutsch\n",
+      "- **Document e-mail:** docs@example.ch\n",
+      "- **Offer validity note:** Ein Jahr\n- **Public offer opening:** yes\n" +
+        "- **Offer opening place:** 6430 Schwyz\n- **Offer opening note:** 2. Stock\n",
+      "- **Weighted qualification criteria in documents:** yes\n",
+      "- **Weighted qualification criteria note:** Siehe `A`\n",
+    ]) {
+      expect(output).toContain(expected);
+    }
+  });
+
+  it("names the procurement recipient only when it is another office", () => {
+    const office = { name: { de: "Amt" }, city: "Bern" };
+    const info = { procOfficeAddress: office, procurementRecipientAddress: office };
+    const output = formatPublicationDetails({ "project-info": info as object }, "de");
+    expect(output).toContain("- **Contracting Authority:** Amt, Bern\n");
+    expect(output).not.toContain("Procurement Recipient");
+  });
+
   it("leaves out a field whose shape changed instead of failing", () => {
     const odd = {
       correction: "x",
       abandonment: { reasons: "none" },
       lot: 4,
-      lots: [null, "x"],
-      procurement: { bkpCodes: {}, contractPeriod: [], orderAddress: "Bern" },
+      lots: [null, "x", {}, { lotNumber: {}, title: [] }],
+      procurement: {
+        bkpCodes: {},
+        cpcCode: "x",
+        contractPeriod: { dateRange: [{}, null] },
+        contractDays: 90,
+        orderAddress: "Bern",
+      },
       "project-info": { offerLanguages: 3, offerAddress: null },
       "participant-selection": { vendors: {} },
-      dates: { otherAppointments: "soon" },
+      dates: { otherAppointments: [null, {}, { date: [] }], offerSubmission: {} },
       terms: { termsCriteria: {} },
     } as unknown as PublicationDetails;
     const output = formatPublicationDetails(odd, "de");
     expect(output).toContain("## Publication Details");
     expect(output).not.toMatch(/undefined|null|\[object/);
+    // No heading, bullet or period is left with nothing in it.
+    expect(output).not.toMatch(/### (Lots|Deadlines|Submission)|^\s*- *$|\? to \?/m);
+    expect(output).toContain("### Scope\n- **Contract period:** 90 days\n");
   });
 });

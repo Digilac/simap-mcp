@@ -95,7 +95,9 @@ function toFields(value: unknown): Fields {
 }
 
 function toList(value: unknown): Fields[] {
-  return Array.isArray(value) ? value.map(toFields) : [];
+  return Array.isArray(value)
+    ? value.filter((item) => typeof item === "object" && item !== null)
+    : [];
 }
 
 /** The tags of simap's rich-text editor. Any other `<…>` is text: `< 5 m`. */
@@ -139,20 +141,38 @@ function line(label: string, value: string): string {
   return value ? `- **${label}:** ${value}\n` : "";
 }
 
-/** A yes/no field with its note. `not_specified` says nothing, so it is dropped. */
-function withNote(flag: unknown, note: unknown, lang: Language): string {
-  const answer = plainText(flag, lang);
-  return [answer === "not_specified" ? "" : answer, plainText(note, lang)]
-    .filter(Boolean)
-    .join(" — ");
+/**
+ * One line per labelled field that has a value. simap keeps the note of a field
+ * under the same name plus `Note`; it follows the value.
+ */
+function formatFields(
+  source: Fields,
+  labels: Record<string, string>,
+  lang: Language
+): string {
+  return Object.entries(labels)
+    .map(([key, label]) => {
+      const parts = [source[key], source[`${key}Note`]];
+      const text = parts.map((part) => plainText(part, lang)).filter(Boolean);
+      return line(label, text.join(" — "));
+    })
+    .join("");
+}
+
+/** A date, or `{ dateTime, ignoreTime }`: `ignoreTime` marks a date sent as midnight. */
+function formatDate(value: unknown, lang: Language): string {
+  const { dateTime, ignoreTime } = toFields(value);
+  const date = plainText(dateTime, lang);
+  return (ignoreTime ? date.slice(0, 10) : date) || plainText(value, lang);
 }
 
 /** `{ dateRange: [from, to] }`, or a number of days. */
 function formatPeriod(period: unknown, days: unknown, lang: Language): string {
   const { dateRange } = toFields(period);
-  if (Array.isArray(dateRange) && dateRange.length > 0) {
-    return dateRange.map((date) => plainText(date, lang) || "?").join(" to ");
-  }
+  const dates = Array.isArray(dateRange)
+    ? dateRange.map((date) => plainText(date, lang))
+    : [];
+  if (dates.some(Boolean)) return dates.map((date) => date || "?").join(" to ");
   return typeof days === "number" ? `${days} days` : "";
 }
 
@@ -368,16 +388,16 @@ function formatPublicationInfoSection(
     out += `- **Publication Date:** ${base.publicationDate}\n`;
   }
   if (typeLine) out += `- **Type:** ${typeLine}\n`;
-  out += line(
-    "Contracting Authority",
-    formatAddress(toFields(info).procOfficeAddress, lang)
-  );
+  const authority = formatAddress(toFields(info).procOfficeAddress, lang);
+  const recipient = formatAddress(toFields(info).procurementRecipientAddress, lang);
+  out += line("Contracting Authority", authority);
+  if (recipient !== authority) out += line("Procurement Recipient", recipient);
   // Awards, abandonments and participant selections can concern a single lot.
   const lot = toFields(details.lot ?? details.abandonedLot);
   out += line("Lot", formatLotName(lot, lang));
   out += line(
     "Under International Agreements (WTO/GPA)",
-    plainText(toFields(base ?? info).stateContractArea, lang)
+    plainText(toFields(base).stateContractArea ?? toFields(info).stateContractArea, lang)
   );
   if (details.hasProjectDocuments !== undefined && details.hasProjectDocuments !== null) {
     out += `- **Has Project Documents:** ${details.hasProjectDocuments ? "yes" : "no"}\n`;
@@ -422,6 +442,9 @@ function formatStatusSections(details: PublicationDetails, lang: Language): stri
     .map(({ vendorName }) => plainText(vendorName, lang))
     .filter(Boolean)
     .map((name) => `  - ${name}\n`);
+  // Says how long, and where, the decision can be appealed.
+  const remedies = (source: Fields) =>
+    line("Remedies notice", plainText(source.remediesNotice, lang));
 
   const sections = {
     Correction:
@@ -430,15 +453,18 @@ function formatStatusSections(details: PublicationDetails, lang: Language): stri
     Abandonment:
       line("Reasons", formatStrings(abandonment.reasons, lang)) +
       line("Other reason", plainText(abandonment.otherReason, lang)) +
-      line("Remarks", plainText(abandonment.remarks, lang)),
+      line("Remarks", plainText(abandonment.remarks, lang)) +
+      remedies(abandonment),
     Revocation:
       line("Reason", plainText(revocation.reason, lang)) +
-      line("Remarks", plainText(revocation.remarks, lang)),
+      line("Remarks", plainText(revocation.remarks, lang)) +
+      remedies(revocation),
     "Participant Selection":
       line("Note", plainText(selection.participantSelectionNote, lang)) +
       (participants.length > 0
         ? `- **Selected participants:** ${participants.length}\n${participants.join("")}`
-        : ""),
+        : "") +
+      remedies(selection),
   };
   return Object.entries(sections)
     .filter(([, body]) => body)
@@ -456,27 +482,44 @@ function formatScope(source: Fields, lang: Language): string {
     text("orderAddressDescription"),
   ];
   return (
-    line("Project description", text("projectOrderDescription")) +
-    line("Description", text("orderDescription")) +
+    formatFields(
+      source,
+      {
+        projectOrderDescription: "Project description",
+        orderDescription: "Description",
+        constructionType: "Construction type",
+        constructionCategory: "Construction category",
+        supplyType: "Supply type",
+      },
+      lang
+    ) +
     line("Additional CPV codes", formatCodes(source.additionalCpvCodes, lang)) +
+    line("CPC code", formatCodes([source.cpcCode], lang)) +
     line("BKP codes", formatCodes(source.bkpCodes, lang)) +
+    line("eBKP-H codes", formatCodes(source.ebkphCodes, lang)) +
+    line("eBKP-T codes", formatCodes(source.ebkptCodes, lang)) +
+    line("NPK codes", formatCodes(source.npkCodes, lang)) +
+    line("OAG codes", formatCodes(source.oagCodes, lang)) +
     line("Place of performance", place.filter(Boolean).join(" — ")) +
     line(
       "Contract period",
       formatPeriod(source.contractPeriod, source.contractDays, lang)
     ) +
-    line(
-      "Contract extension",
-      withNote(source.canContractBeExtended, source.canContractBeExtendedNote, lang)
-    ) +
+    formatFields(source, { canContractBeExtended: "Contract extension" }, lang) +
     line(
       "Execution period",
       formatPeriod(source.executionPeriod, source.executionDays, lang)
     ) +
-    line("Execution note", text("executionNote")) +
-    line("Options", withNote(source.options, source.optionsNote, lang)) +
-    line("Variants", withNote(source.variants, source.variantsNote, lang)) +
-    line("Partial offers", withNote(source.partialOffers, source.partialOffersNote, lang))
+    formatFields(
+      source,
+      {
+        executionNote: "Execution note",
+        options: "Options",
+        variants: "Variants",
+        partialOffers: "Partial offers",
+      },
+      lang
+    )
   );
 }
 
@@ -488,15 +531,15 @@ function formatLotDetailsSection(
   details: PublicationDetails,
   lang: Language
 ): string | null {
-  const lots = toList(details.lots);
-  if (lots.length === 0) return null;
-  const blocks = lots.map(
-    (lot) =>
-      `\n#### Lot ${formatLotName(lot, lang)}\n` +
-      formatScope(lot, lang) +
-      formatCriteria(lot, lang)
-  );
-  return `### Lots in This Publication (${lots.length})\n${blocks.join("")}`;
+  const blocks = toList(details.lots)
+    .map((lot) => ({
+      name: formatLotName(lot, lang),
+      body: formatScope(lot, lang) + formatCriteria(lot, lang),
+    }))
+    .filter(({ name, body }) => name || body)
+    .map(({ name, body }) => `\n#### Lot ${name || "(unnamed)"}\n${body}`);
+  if (blocks.length === 0) return null;
+  return `### Lots in This Publication (${blocks.length})\n${blocks.join("")}`;
 }
 
 /**
@@ -507,21 +550,51 @@ function formatSubmissionSection(
   lang: Language
 ): string | null {
   const info = toFields(details["project-info"]);
-  const text = (key: string) => plainText(info[key], lang);
+  const documentLanguages = [
+    formatStrings(info.documentsLanguages, lang),
+    plainText(info.documentsLanguagesNote, lang),
+  ];
   const body =
     line("Offer languages", formatStrings(info.offerLanguages, lang)) +
     line("Offer channels", formatStrings(info.offerTypes, lang)) +
     line("Offer address", formatAddress(info.offerAddress, lang)) +
-    line("Offer platform", text("offerDigitalExternalPlatformUrl")) +
-    line("Offer note", text("offerSpecificNote")) +
-    line(
-      "Limit on lots per bidder",
-      withNote(info.participantLotsLimitation, info.participantLotsLimitationNote, lang)
+    formatFields(
+      toFields(info.offerAddress),
+      { reference: "Offer reference", email: "Offer e-mail" },
+      lang
     ) +
-    line("Document languages", formatStrings(info.documentsLanguages, lang)) +
-    line("Document source", text("documentsSourceType")) +
-    line("Document link", text("documentsSourceUrl")) +
-    line("Document note", text("documentsSourceNote"));
+    formatFields(
+      info,
+      {
+        offerDigitalExternalPlatformUrl: "Offer platform",
+        offerSpecificNote: "Offer note",
+        participantLotsLimitation: "Limit on lots per bidder",
+        participantLimitation: "Limit on participants",
+        dialog: "Dialogue",
+        publicationLanguagesComment: "Language note",
+      },
+      lang
+    ) +
+    line("Document languages", documentLanguages.filter(Boolean).join(" — ")) +
+    formatFields(
+      info,
+      {
+        documentsSourceType: "Document source",
+        documentsSourceUrl: "Document link",
+        documentsSourceEmail: "Document e-mail",
+      },
+      lang
+    ) +
+    line("Document address", formatAddress(info.documentsSourceAddress, lang)) +
+    formatFields(
+      info,
+      {
+        documentsSourceNote: "Document note",
+        documentsWithCosts: "Documents with costs",
+        documentsCosts: "Document costs",
+      },
+      lang
+    );
   return body ? `### Submission\n${body}` : null;
 }
 
@@ -538,13 +611,57 @@ function formatDeadlinesSection(
   if (!dates) return null;
 
   const more = toFields(dates);
+  const openingPlace = [more.offerOpeningPostalCode, more.offerOpeningCity]
+    .map((part) => plainText(part, lang))
+    .filter(Boolean);
+  // With a separate date for the offers, `offerDeadline` is the one to apply.
+  const offerSubmission = formatDate(more.offerSubmission, lang);
+  const deadlineLabel = offerSubmission ? "Application Deadline" : "Submission Deadline";
   const extra =
-    line("Documents available", formatPeriod(more.documentsAvailable, undefined, lang)) +
+    line("Offer Submission (selected participants)", offerSubmission) +
+    formatFields(
+      more,
+      {
+        offerSubmissionNotes: "Offer submission note",
+        offerValidityNotes: "Offer validity note",
+        publicOfferOpening: "Public offer opening",
+      },
+      lang
+    ) +
+    line("Offer opening place", openingPlace.join(" ")) +
+    formatFields(more, { offerOpeningNotes: "Offer opening note" }, lang) +
     line(
-      "Formal requirements",
-      plainText(more.specificDeadlinesAndFormalRequirements, lang)
+      "Expression of interest until",
+      formatDate(more.expressionOfInterestUntil, lang)
+    ) +
+    line(
+      "Participation request opening",
+      formatDate(more.participationRequestOpening, lang)
+    ) +
+    line("Selection of participants", formatDate(more.selectParticipants, lang)) +
+    formatFields(
+      more,
+      {
+        participationRequestOpeningNotes: "Participation request opening note",
+        selectParticipantsNotes: "Selection of participants note",
+      },
+      lang
+    ) +
+    line("Documents available", formatPeriod(more.documentsAvailable, undefined, lang)) +
+    formatFields(
+      more,
+      {
+        specificDeadlinesAndFormalRequirements: "Formal requirements",
+        qnaRoundSourceType: "Q&A source",
+      },
+      lang
     );
-  const appointments = toList(more.otherAppointments);
+  const appointments = toList(more.otherAppointments)
+    .map(({ date, name, note }) =>
+      [date, name, note].map((part) => plainText(part, lang))
+    )
+    .map((parts) => parts.filter(Boolean).join(" — "))
+    .filter(Boolean);
 
   const qnas = dates.qnas ?? [];
   const hasAny =
@@ -559,12 +676,10 @@ function formatDeadlinesSection(
 
   let out = `### Deadlines\n`;
   if (dates.offerDeadline) {
-    out += `- **Submission Deadline:** ${dates.offerDeadline}\n`;
+    out += `- **${deadlineLabel}:** ${dates.offerDeadline}\n`;
   }
   if (dates.offerOpening?.dateTime) {
-    // `ignoreTime` marks a date without a time, sent as midnight.
-    const { dateTime, ignoreTime } = dates.offerOpening;
-    out += `- **Offer Opening:** ${ignoreTime ? dateTime.slice(0, 10) : dateTime}\n`;
+    out += `- **Offer Opening:** ${formatDate(dates.offerOpening, lang)}\n`;
   }
   if (dates.offerValidityDeadlineDate) {
     out += `- **Offer Validity Until:** ${dates.offerValidityDeadlineDate}\n`;
@@ -574,10 +689,7 @@ function formatDeadlinesSection(
   out += extra;
   if (appointments.length > 0) {
     out += `\n**Other Appointments:**\n`;
-    for (const { date, name, note } of appointments) {
-      const parts = [date, name, note].map((part) => plainText(part, lang));
-      out += `- ${parts.filter(Boolean).join(" — ")}\n`;
-    }
+    out += appointments.map((appointment) => `- ${appointment}\n`).join("");
   }
   if (qnas.length > 0) {
     out += `\n**Q&A Rounds:**\n`;
@@ -609,13 +721,32 @@ function formatTermsSection(details: PublicationDetails, lang: Language): string
     : "";
 
   const more = toFields(terms);
-  // A site visit can be mandatory, and missing it excludes the bidder.
   const extra =
-    line("Site visit", plainText(more.walkThroughNotes, lang)) +
-    line("Consortium note", plainText(more.consortiumNote, lang)) +
-    line("Subcontracting note", plainText(more.subContractorNote, lang)) +
-    line("Other requirements", plainText(more.otherRequirements, lang)) +
-    formatCriteriaList("Participation conditions listed", more.termsCriteria, lang);
+    formatFields(
+      more,
+      {
+        // A site visit can be mandatory, and missing it excludes the bidder.
+        walkThroughNotes: "Site visit",
+        consortiumMultiApplicationAllowed: "Several consortia per bidder allowed",
+        consortiumNote: "Consortium note",
+        subContractorMultiApplicationAllowed: "Subcontractor in several offers allowed",
+        subContractorNote: "Subcontracting note",
+        purchasesAllowed: "Purchases allowed",
+        purchaseMaxShareOfTotalPrice: "Maximum share of purchases",
+        purchaseNote: "Purchases note",
+        otherRequirements: "Other requirements",
+        nonWTORequirements: "Requirements outside the WTO agreement",
+        securityDeposits: "Security deposits",
+        includedCosts: "Included costs",
+        compensation: "Compensation",
+        totalPrice: "Total price",
+        preInvolvedVendor: "Bidders already involved",
+        independentExperts: "Independent experts",
+        bindingJuryDecision: "Binding jury decision",
+        anonymity: "Anonymity",
+      },
+      lang
+    ) + formatCriteriaList("Participation conditions listed", more.termsCriteria, lang);
 
   const hasAny =
     extra ||
@@ -663,10 +794,12 @@ function formatCriteriaList(label: string, value: unknown, lang: Language): stri
   if (criteria.length === 0) return "";
   const items = criteria.map((criterion) => {
     const weighting = plainText(criterion.weighting, lang);
+    const maxPoints = plainText(criterion.maxPoints, lang);
     const proof = plainText(criterion.verification, lang);
     const parts = [
       plainText(criterion.title, lang),
       weighting && `weighting ${weighting}`,
+      maxPoints && `max ${maxPoints} points`,
       plainText(criterion.description, lang),
       proof && `proof: ${proof}`,
     ].filter(Boolean);
@@ -695,10 +828,18 @@ function formatCriteria(source: Fields, lang: Language): string {
       "Qualification criteria note",
       escapeInlineCode(text("qualificationCriteriaNote"))
     ) +
+    line(
+      "Weighted qualification criteria in documents",
+      text("weightedQualificationCriteriaInDocuments")
+    ) +
     formatCriteriaList(
       "Weighted qualification criteria listed",
       source.weightedQualificationCriteria,
       lang
+    ) +
+    line(
+      "Weighted qualification criteria note",
+      text("weightedQualificationCriteriaNote")
     ) +
     line("Award criteria selection", text("awardCriteriaSelection")) +
     formatCriteriaList("Award criteria listed", source.awardCriteria, lang) +
@@ -728,10 +869,17 @@ function formatAwardDecisionSection(
 
   const vendors = decision.vendors ?? [];
   const more = toFields(decision);
-  const extra =
-    line("Price note", plainText(more.totalPriceSelectionNote, lang)) +
-    line("Justification", plainText(more.awardDecisionJustification, lang)) +
-    line("Note", plainText(more.awardDecisionNote, lang));
+  const extra = formatFields(
+    more,
+    {
+      totalPriceSelectionNote: "Price note",
+      awardDecisionJustification: "Justification",
+      awardDecisionNote: "Note",
+      awardDecisionJuryDescription: "Jury",
+      remediesNotice: "Remedies notice",
+    },
+    lang
+  );
   const hasAny =
     decision.awardDecisionDate ||
     decision.numberOfSubmissions != null ||
