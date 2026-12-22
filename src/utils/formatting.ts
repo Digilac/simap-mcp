@@ -141,8 +141,26 @@ function line(label: string, value: string): string {
   return value ? `- **${label}:** ${value}\n` : "";
 }
 
+/** `{ price, currency, vatType }`, or the same with a `range: { from, to }`. */
+function formatPrice(value: unknown, lang: Language): string {
+  const { price, range, currency, vatType } = toFields(value);
+  const { from, to } = toFields(range);
+  const amounts = (price === undefined ? [from, to] : [price]).map((amount) =>
+    typeof amount === "number" ? String(amount) : ""
+  );
+  if (!amounts.some(Boolean)) return "";
+  const vat = plainText(vatType, lang);
+  return [
+    amounts.map((amount) => amount || "?").join(" to "),
+    plainText(currency, lang).toUpperCase(),
+    vat && `(${vat})`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /**
- * One line per labelled field that has a value. simap keeps the note of a field
+ * One line per labelled field that has a value, a text or an amount. simap keeps the note of a field
  * under the same name plus `Note`; it follows the value.
  */
 function formatFields(
@@ -152,18 +170,18 @@ function formatFields(
 ): string {
   return Object.entries(labels)
     .map(([key, label]) => {
-      const parts = [source[key], source[`${key}Note`]];
-      const text = parts.map((part) => plainText(part, lang)).filter(Boolean);
-      return line(label, text.join(" — "));
+      const value = formatPrice(source[key], lang) || plainText(source[key], lang);
+      const note = plainText(source[`${key}Note`], lang);
+      return line(label, [value, note].filter(Boolean).join(" — "));
     })
     .join("");
 }
 
 /** A date, or `{ dateTime, ignoreTime }`: `ignoreTime` marks a date sent as midnight. */
 function formatDate(value: unknown, lang: Language): string {
-  const { dateTime, ignoreTime } = toFields(value);
-  const date = plainText(dateTime, lang);
-  return (ignoreTime ? date.slice(0, 10) : date) || plainText(value, lang);
+  const { dateTime = value, ignoreTime } = toFields(value);
+  if (typeof dateTime !== "string") return "";
+  return plainText(ignoreTime === true ? dateTime.slice(0, 10) : dateTime, lang);
 }
 
 /** `{ dateRange: [from, to] }`, or a number of days. */
@@ -397,7 +415,8 @@ function formatPublicationInfoSection(
   out += line("Lot", formatLotName(lot, lang));
   out += line(
     "Under International Agreements (WTO/GPA)",
-    plainText(toFields(base).stateContractArea ?? toFields(info).stateContractArea, lang)
+    plainText(toFields(base).stateContractArea, lang) ||
+      plainText(toFields(info).stateContractArea, lang)
   );
   if (details.hasProjectDocuments !== undefined && details.hasProjectDocuments !== null) {
     out += `- **Has Project Documents:** ${details.hasProjectDocuments ? "yes" : "no"}\n`;
@@ -429,24 +448,31 @@ function formatLotName(lot: Fields, lang: Language): string {
     .join(" — ");
 }
 
+/** How many vendors there are, then their names. */
+function formatVendors(label: string, value: unknown, lang: Language): string {
+  const names = toList(value)
+    .map(({ vendorName }) => plainText(vendorName, lang))
+    .filter(Boolean);
+  if (names.length === 0) return "";
+  return line(label, String(names.length)) + names.map((n) => `  - ${n}\n`).join("");
+}
+
 /**
- * Renders what a correction, an abandonment, a revocation or a participant
- * selection says: what changed, why, and who was selected.
+ * Renders what the publication announces besides a call for tenders: the notice
+ * of an offering phase, what a correction changed, why a project was abandoned
+ * or revoked, and who was selected or invited.
  */
 function formatStatusSections(details: PublicationDetails, lang: Language): string[] {
   const correction = toFields(details.correction);
   const abandonment = toFields(details.abandonment);
   const revocation = toFields(details.revocation);
   const selection = toFields(details["participant-selection"]);
-  const participants = toList(selection.vendors)
-    .map(({ vendorName }) => plainText(vendorName, lang))
-    .filter(Boolean)
-    .map((name) => `  - ${name}\n`);
   // Says how long, and where, the decision can be appealed.
   const remedies = (source: Fields) =>
     line("Remedies notice", plainText(source.remediesNotice, lang));
 
   const sections = {
+    Notice: line("Text", plainText(toFields(details.notice).notice, lang)),
     Correction:
       line("Remarks", plainText(correction.remarks, lang)) +
       line("Changed fields", formatStrings(correction.correctionDiffKeys, lang)),
@@ -461,10 +487,13 @@ function formatStatusSections(details: PublicationDetails, lang: Language): stri
       remedies(revocation),
     "Participant Selection":
       line("Note", plainText(selection.participantSelectionNote, lang)) +
-      (participants.length > 0
-        ? `- **Selected participants:** ${participants.length}\n${participants.join("")}`
-        : "") +
+      formatVendors("Selected participants", selection.vendors, lang) +
       remedies(selection),
+    "Invited Vendors": formatVendors(
+      "Invited vendors",
+      toFields(details.invitedVendors).vendors,
+      lang
+    ),
   };
   return Object.entries(sections)
     .filter(([, body]) => body)
@@ -494,7 +523,8 @@ function formatScope(source: Fields, lang: Language): string {
       lang
     ) +
     line("Additional CPV codes", formatCodes(source.additionalCpvCodes, lang)) +
-    line("CPC code", formatCodes([source.cpcCode], lang)) +
+    // Its `code` is an internal id: only the label means something.
+    line("CPC classification", plainText(toFields(source.cpcCode).label, lang)) +
     line("BKP codes", formatCodes(source.bkpCodes, lang)) +
     line("eBKP-H codes", formatCodes(source.ebkphCodes, lang)) +
     line("eBKP-T codes", formatCodes(source.ebkptCodes, lang)) +
@@ -630,10 +660,10 @@ function formatDeadlinesSection(
     ) +
     line("Offer opening place", openingPlace.join(" ")) +
     formatFields(more, { offerOpeningNotes: "Offer opening note" }, lang) +
-    line(
-      "Expression of interest until",
-      formatDate(more.expressionOfInterestUntil, lang)
-    ) +
+    // simap excludes the day itself from the next two.
+    line("Express interest before", formatDate(more.expressionOfInterestUntil, lang)) +
+    line("Decline the invitation before", formatDate(more.declineInvitationUntil, lang)) +
+    line("Call for tenders expected on", formatDate(more.publicationDateForecast, lang)) +
     line(
       "Participation request opening",
       formatDate(more.participationRequestOpening, lang)
@@ -872,6 +902,7 @@ function formatAwardDecisionSection(
   const extra = formatFields(
     more,
     {
+      totalPriceRange: "Price range",
       totalPriceSelectionNote: "Price note",
       awardDecisionJustification: "Justification",
       awardDecisionNote: "Note",

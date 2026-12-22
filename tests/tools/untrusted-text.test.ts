@@ -217,6 +217,8 @@ describe("publisher text cannot add lines to the tool output", () => {
         ? { projectNumber: "1" }
         : {
             lot: { lotNumber: 1, title: hostile },
+            notice: { notice: hostile },
+            invitedVendors: { vendors: [{ vendorName: HOSTILE }] },
             correction: { remarks: hostile, correctionDiffKeys: [HOSTILE] },
             abandonment: {
               reasons: [HOSTILE],
@@ -250,6 +252,7 @@ describe("publisher text cannot add lines to the tool output", () => {
               subContractorNote: hostile,
               otherRequirements: hostile,
               securityDeposits: hostile,
+              compensation: { price: 1, currency: HOSTILE, vatType: HOSTILE },
               totalPriceNote: hostile,
               termsCriteria: [criterion],
             },
@@ -285,10 +288,12 @@ describe("publisher text cannot add lines to the tool output", () => {
       "# Tender Details",
       "## General Information",
       "## Publication Details",
+      "### Notice",
       "### Correction",
       "### Abandonment",
       "### Revocation",
       "### Participant Selection",
+      "### Invited Vendors",
       "### Scope",
       "### Lots in This Publication (1)",
       "#### Lot 1",

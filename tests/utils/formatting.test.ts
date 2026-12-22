@@ -896,6 +896,67 @@ describe("formatPublicationDetails — fields outside the response schema", () =
     }
   });
 
+  it("shows amounts with their currency, VAT and note", () => {
+    const output = formatPublicationDetails(
+      {
+        "project-info": {
+          documentsCosts: { currency: "chf", price: 150 },
+          documentsCostsNote: { de: "Pro Exemplar" },
+        } as object,
+        terms: {
+          compensation: { currency: "chf", price: 0 },
+          totalPrice: { currency: "eur", price: 200000, vatType: "no_vat" },
+        } as object,
+        decision: {
+          totalPriceRange: {
+            currency: "chf",
+            vatType: "full",
+            range: { from: 100, to: 250.5 },
+          },
+        } as object,
+      },
+      "de"
+    );
+    expect(output).toContain("- **Document costs:** 150 CHF — Pro Exemplar\n");
+    expect(output).toContain("- **Compensation:** 0 CHF\n");
+    expect(output).toContain("- **Total price:** 200000 EUR (no_vat)\n");
+    expect(output).toContain("- **Price range:** 100 to 250.5 CHF (full)\n");
+    // The fixture has these objects with every value null.
+    const empty = formatPublicationDetails(
+      loadFixture("publication-details-award.json"),
+      "de"
+    );
+    expect(empty).not.toContain("Price range");
+  });
+
+  it("shows the notice of an offering phase, the invited vendors and their dates", () => {
+    const output = formatPublicationDetails(
+      {
+        notice: { notice: { fr: "<p>Phase d'offre ouverte</p>" } },
+        invitedVendors: {
+          publishInvitedVendors: true,
+          vendors: [{ vendorName: "A SA" }],
+        },
+        procurement: {
+          cpcCode: {
+            code: "60178cd7-4296-4b50-8d27-9d825020767c",
+            label: { fr: "Bâti" },
+          },
+        } as object,
+        dates: {
+          declineInvitationUntil: "2027-01-10",
+          publicationDateForecast: "2027-02-01",
+        } as object,
+      },
+      "fr"
+    );
+    expect(output).toContain("### Notice\n- **Text:** Phase d'offre ouverte\n");
+    expect(output).toContain("### Invited Vendors\n- **Invited vendors:** 1\n  - A SA\n");
+    expect(output).toContain("### Scope\n- **CPC classification:** Bâti\n");
+    expect(output).toContain("- **Decline the invitation before:** 2027-01-10\n");
+    expect(output).toContain("- **Call for tenders expected on:** 2027-02-01\n");
+  });
+
   it("names the procurement recipient only when it is another office", () => {
     const office = { name: { de: "Amt" }, city: "Bern" };
     const info = { procOfficeAddress: office, procurementRecipientAddress: office };
@@ -919,7 +980,7 @@ describe("formatPublicationDetails — fields outside the response schema", () =
       },
       "project-info": { offerLanguages: 3, offerAddress: null },
       "participant-selection": { vendors: {} },
-      dates: { otherAppointments: [null, {}, { date: [] }], offerSubmission: {} },
+      dates: { otherAppointments: [null, {}, { date: [] }], offerSubmission: false },
       terms: { termsCriteria: {} },
     } as unknown as PublicationDetails;
     const output = formatPublicationDetails(odd, "de");
