@@ -33,7 +33,7 @@ You need [Node.js](https://nodejs.org/) 22.22 or later (pick the LTS version) an
      "mcpServers": {
        "simap": {
          "command": "npx",
-         "args": ["-y", "@digilac/simap-mcp"]
+         "args": ["-y", "@digilac/simap-mcp@latest"]
        }
      }
    }
@@ -46,7 +46,7 @@ The first launch downloads the server and takes a few seconds. If the tools do n
 
 ### Other clients
 
-**Claude Code:** run `claude mcp add simap -- npx -y @digilac/simap-mcp`. Add `--scope user` to enable it in every project.
+**Claude Code:** run `claude mcp add simap -- npx -y @digilac/simap-mcp@latest`. Add `--scope user` to enable it in every project.
 
 The others take the same JSON block as Claude Desktop:
 

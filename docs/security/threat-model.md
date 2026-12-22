@@ -6,7 +6,7 @@ Revisit this file when the transport, the outbound hosts, the data the server st
 
 ## System and deployed scope
 
-simap-mcp is a Node.js process that an MCP host (Claude Desktop, Claude Code, an editor) starts on the user's machine, usually with `npx -y @digilac/simap-mcp`. It speaks MCP over stdio to that host and makes HTTPS `GET` requests to the public simap API. It has no server-side deployment, no database and no accounts.
+simap-mcp is a Node.js process that an MCP host (Claude Desktop, Claude Code, an editor) starts on the user's machine, usually with `npx -y @digilac/simap-mcp@latest`. It speaks MCP over stdio to that host and makes HTTPS `GET` requests to the public simap API. It has no server-side deployment, no database and no accounts.
 
 ```
 user ── MCP host + model ──stdio──> simap-mcp ──HTTPS GET──> www.simap.ch/api
@@ -78,4 +78,4 @@ The privileged operations are in the release pipeline: publishing to npm, creati
 - **Prompt injection through tender text** is not filtered (boundary 3). Accepted: the tools are read-only, and filtering free text would corrupt legitimate tenders.
 - **Redirects are followed** (boundary 2). A redirect from simap.ch would take a request to another address, and simap could pass the query along by putting it in the redirect target. Accepted while simap.ch is the only upstream; refusing redirects in `src/api/client.ts` would close it.
 - **Response size is not capped.** A very large simap response is parsed in full. Accepted while the only upstream is simap; the 30-second timeout and the rate limiter (60 requests per minute for each server process, retries included) bound the request rate, not the size.
-- **`npx -y` runs the latest published version.** A compromised release reaches users on their next start. Mitigated by provenance, by pinned actions in the release workflow, and by the ruleset that requires a pull request and passing checks on `main` (a hosted setting); users who need more can pin a version.
+- **`npx -y @digilac/simap-mcp@latest` runs the latest published version.** A compromised release reaches users on their next start. Mitigated by provenance, by pinned actions in the release workflow, and by the ruleset that requires a pull request and passing checks on `main` (a hosted setting); users who need more can pin a version.
