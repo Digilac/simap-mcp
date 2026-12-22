@@ -64,7 +64,7 @@ export const DOMAINS = {
       en: "Masonry, concrete, structural works, scaffolding",
     },
     ["45223220", "45223500", "45262100", "45262300", "45262500"],
-    ["211"]
+    ["211", "212"]
   ),
   timber_construction: domain(
     {
@@ -174,7 +174,7 @@ export const DOMAINS = {
       en: "Heating, ventilation, air conditioning (HVAC), building automation",
     },
     ["45331000"],
-    ["24", "34"]
+    ["24", "34", "237"]
   ),
   plumbing: domain(
     {
@@ -194,7 +194,7 @@ export const DOMAINS = {
       en: "Elevators, goods lifts, escalators",
     },
     ["42416000", "45313000", "50750000"],
-    ["26", "361", "362"]
+    ["261", "262", "361", "362"]
   ),
   landscaping: domain(
     {
@@ -262,7 +262,8 @@ export const DOMAINS = {
       it: "Misurazioni, geologia, geotecnica, geodati",
       en: "Surveying, geology, geotechnics, geodata",
     },
-    ["71351000", "71352000", "71353000", "71354000", "71355000"]
+    ["71332000", "71351000", "71352000", "71353000", "71354000", "71355000"],
+    ["297.0", "297.1"]
   ),
   urban_landscape_planning: domain(
     {
@@ -337,7 +338,7 @@ export const DOMAINS = {
       it: "Pulizia, pulizia di cantiere, servizi d'igiene",
       en: "Cleaning, construction cleaning, hygiene services",
     },
-    ["90900000"],
+    ["45452000", "90900000"],
     ["287"]
   ),
   waste: domain(
@@ -356,7 +357,8 @@ export const DOMAINS = {
       it: "Protezione dell'ambiente, siti contaminati, consulenza ambientale",
       en: "Environmental protection, contaminated sites, environmental advice",
     },
-    ["90700000"]
+    ["90700000"],
+    ["113"]
   ),
   forestry: domain(
     {
@@ -461,9 +463,9 @@ export const DOMAINS = {
   furniture: domain(
     {
       de: "Möbel, Büromobiliar, Schulmobiliar",
-      fr: "Mobilier de bureau, mobilier scolaire",
-      it: "Mobili per ufficio, mobili scolastici",
-      en: "Furniture for offices and schools",
+      fr: "Meubles, mobilier de bureau, mobilier scolaire",
+      it: "Mobili, mobili per ufficio, mobili scolastici",
+      en: "Furniture, office furniture, school furniture",
     },
     ["39100000"],
     ["90"]
@@ -475,7 +477,7 @@ export const DOMAINS = {
       it: "Equipaggiamento di sicurezza, polizia e pompieri",
       en: "Safety, police and firefighting equipment",
     },
-    ["35000000"]
+    ["35100000", "35200000", "35800000"]
   ),
   clothing: domain(
     {
