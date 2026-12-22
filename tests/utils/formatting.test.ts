@@ -15,6 +15,7 @@ import {
   formatProject,
   formatProjectHeader,
   formatPublicationDetails,
+  plainText,
 } from "../../src/utils/formatting.js";
 import {
   ProjectHeaderSchema,
@@ -684,5 +685,302 @@ describe("formatProjectHeader — latest publication", () => {
     const output = formatProjectHeader({ latestPublication: {} }, "en");
     expect(output).toContain("- **Date:** N/A\n- **Number:** N/A\n- **Type:** N/A\n");
     expect(output).not.toContain("Publication ID");
+  });
+});
+
+describe("plainText", () => {
+  it("removes the HTML of simap's editor and decodes its entities", () => {
+    const html =
+      "<p>L&#39;<strong>offre</strong>&nbsp;:</p><ul><li>prix</li><li>R&amp;D</li></ul><p>fin</p>";
+    expect(plainText({ fr: html }, "fr")).toBe("L'offre : • prix • R&D fin");
+  });
+
+  it("keeps text that only looks like a tag, and decodes entities once", () => {
+    expect(plainText("Tiefe < 5 m, <info@x.ch>, &amp;lt;p&amp;gt;", "de")).toBe(
+      "Tiefe < 5 m, <info@x.ch>, &lt;p&gt;"
+    );
+  });
+
+  it("returns an empty string for a value it cannot read", () => {
+    for (const value of [null, undefined, {}, [], { de: 3 }]) {
+      expect(plainText(value, "de")).toBe("");
+    }
+  });
+});
+
+describe("formatPublicationDetails — fields outside the response schema", () => {
+  it("shows the buyer, the scope and how to submit an offer (tender fixture)", () => {
+    const output = formatPublicationDetails(
+      loadFixture("publication-details-tender.json"),
+      "fr"
+    );
+    expect(output).toMatch(/^- \*\*Contracting Authority:\*\* \S/m);
+    expect(output).toMatch(/^### Scope\n- \*\*Description:\*\* \S/m);
+    expect(output).toMatch(/^### Submission\n- \*\*Offer languages:\*\* fr/m);
+    expect(output).not.toMatch(/<\/?(p|strong|li|br)\b|&nbsp;|\[object|undefined/);
+  });
+
+  it("shows each lot with its own scope and weighted criteria", () => {
+    const output = formatPublicationDetails(
+      {
+        lots: [
+          {
+            lotNumber: 1,
+            title: { fr: "Mobilier bois" },
+            orderDescription: { fr: "<p>Tables</p>" },
+            additionalCpvCodes: [{ code: "39130000", label: { fr: "Bureau" } }],
+            contractDays: 1080,
+            canContractBeExtended: "yes",
+            canContractBeExtendedNote: { fr: "Deux fois un an" },
+            variants: "not_specified",
+            awardCriteriaSelection: "criteria_defined",
+            awardCriteria: [
+              { title: { fr: "Prix" }, weighting: 35, description: { fr: "<p>TTC</p>" } },
+              { title: { fr: "Qualité" }, maxPoints: 65, verification: { fr: "Tests" } },
+            ],
+          },
+          { lotNumber: 2, title: { fr: "Mobilier métal" } },
+        ],
+      },
+      "fr"
+    );
+    expect(output).toContain(
+      "### Lots in This Publication (2)\n\n" +
+        "#### Lot 1 — Mobilier bois\n" +
+        "- **Description:** Tables\n" +
+        "- **Additional CPV codes:** 39130000 Bureau\n" +
+        "- **Contract period:** 1080 days\n" +
+        "- **Contract extension:** yes — Deux fois un an\n" +
+        "- **Variants:** not_specified\n" +
+        "- **Award criteria selection:** criteria_defined\n" +
+        "- **Award criteria listed:** 2\n" +
+        "  - Prix — weighting 35 — TTC\n" +
+        "  - Qualité — max 65 points — proof: Tests\n" +
+        "\n#### Lot 2 — Mobilier métal\n"
+    );
+  });
+
+  it("names the lot an award is about and justifies the decision", () => {
+    const output = formatPublicationDetails(
+      {
+        base: { stateContractArea: true } as object,
+        lot: { lotNumber: 2, title: { fr: "Terrasse" } },
+        decision: {
+          awardDecisionJustification: { fr: "Meilleure offre" },
+          remediesNotice: { fr: "20 jours" },
+        } as object,
+      },
+      "fr"
+    );
+    expect(output).toContain("- **Lot:** 2 — Terrasse\n");
+    expect(output).toContain("- **Under International Agreements (WTO/GPA):** yes\n");
+    expect(output).toContain(
+      "### Award Decision\n- **Justification:** Meilleure offre\n- **Remedies notice:** 20 jours\n"
+    );
+  });
+
+  it("says why a project was corrected, abandoned or revoked, and who was selected", () => {
+    const output = formatPublicationDetails(
+      {
+        correction: {
+          remarks: { de: "Frist verlängert" },
+          correctionDiffKeys: ["dates.offerDeadline"],
+        },
+        abandonment: {
+          reasons: ["f_due_to_changed_requirements"],
+          remediesNotice: { de: "20 Tage" },
+        },
+        revocation: {
+          reason: { de: "Schlüsselperson fehlt" },
+          remediesNotice: { de: "20 Tage" },
+        },
+        "participant-selection": {
+          vendors: [{ vendorName: "A AG" }, {}],
+          remediesNotice: { de: "20 Tage" },
+        },
+      },
+      "de"
+    );
+    expect(output).toContain(
+      "### Correction\n- **Remarks:** Frist verlängert\n- **Changed fields:** dates.offerDeadline\n"
+    );
+    expect(output).toContain(
+      "### Abandonment\n- **Reasons:** f_due_to_changed_requirements\n- **Remedies notice:** 20 Tage\n"
+    );
+    expect(output).toContain(
+      "### Revocation\n- **Reason:** Schlüsselperson fehlt\n- **Remedies notice:** 20 Tage\n"
+    );
+    expect(output).toContain(
+      "### Participant Selection\n- **Selected participants:** 1\n  - A AG\n- **Remedies notice:** 20 Tage\n"
+    );
+  });
+
+  it("shows a mandatory site visit, the other appointments and dates without a time", () => {
+    const output = formatPublicationDetails(
+      {
+        dates: {
+          offerOpening: { dateTime: "2026-09-02T00:00:00+02:00", ignoreTime: true },
+          documentsAvailable: { dateRange: ["2026-12-22", null] },
+          otherAppointments: [{ date: "2027-01-14", name: { de: "Begehung" } }],
+        } as object,
+        terms: { walkThroughNotes: { de: "Obligatorisch am 12.01.2027" } } as object,
+      },
+      "de"
+    );
+    expect(output).toContain("- **Offer Opening:** 2026-09-02\n");
+    expect(output).toContain("- **Documents available:** 2026-12-22 to ?\n");
+    expect(output).toContain("**Other Appointments:**\n- 2027-01-14 — Begehung\n");
+    expect(output).toContain(
+      "### Conditions\n- **Site visit:** Obligatorisch am 12.01.2027\n"
+    );
+  });
+
+  it("tells the deadline to apply from the deadline for the offers", () => {
+    const dates = {
+      offerDeadline: "2027-01-28T17:00:00+01:00",
+      offerSubmission: { dateTime: "2027-06-18T12:00:00+02:00", ignoreTime: false },
+    };
+    expect(formatPublicationDetails({ dates }, "fr")).toContain(
+      "### Deadlines\n" +
+        "- **Application Deadline:** 2027-01-28T17:00:00+01:00\n" +
+        "- **Offer Submission (selected participants):** 2027-06-18T12:00:00+02:00\n"
+    );
+    const oneStage = { ...dates, offerSubmission: null };
+    expect(formatPublicationDetails({ dates: oneStage }, "fr")).toContain(
+      "### Deadlines\n- **Submission Deadline:** 2027-01-28T17:00:00+01:00\n"
+    );
+  });
+
+  it("shows where offers are opened and where the documents are", () => {
+    const office = { name: { de: "Amt" }, city: "Bern" };
+    const output = formatPublicationDetails(
+      {
+        "project-info": {
+          stateContractArea: false,
+          procOfficeAddress: office,
+          procurementRecipientAddress: { ...office, name: { de: "Schule" } },
+          offerAddress: { reference: "Nicht öffnen" },
+          documentsLanguages: ["de"],
+          documentsLanguagesNote: { de: "Original deutsch" },
+          documentsSourceType: "documents_source_email",
+          documentsSourceEmail: "docs@example.ch",
+        } as object,
+        // `base` is there but does not carry the flag.
+        base: {},
+        dates: {
+          publicOfferOpening: "yes",
+          offerOpeningPostalCode: "6430",
+          offerOpeningCity: { de: "Schwyz" },
+          offerOpeningNotes: { de: "2. Stock" },
+          offerValidityNotes: { de: "Ein Jahr" },
+        } as object,
+        criteria: {
+          weightedQualificationCriteriaInDocuments: "yes",
+          weightedQualificationCriteriaNote: { de: "Siehe `A`" },
+        } as object,
+      },
+      "de"
+    );
+    for (const expected of [
+      "- **Contracting Authority:** Amt, Bern\n- **Procurement Recipient:** Schule, Bern\n",
+      "- **Under International Agreements (WTO/GPA):** no\n",
+      "- **Offer reference:** Nicht öffnen\n",
+      "- **Document languages:** de — Original deutsch\n",
+      "- **Document e-mail:** docs@example.ch\n",
+      "- **Offer validity note:** Ein Jahr\n- **Public offer opening:** yes\n" +
+        "- **Offer opening place:** 6430 Schwyz\n- **Offer opening note:** 2. Stock\n",
+      "- **Weighted qualification criteria in documents:** yes\n",
+      "- **Weighted qualification criteria note:** Siehe `A`\n",
+    ]) {
+      expect(output).toContain(expected);
+    }
+  });
+
+  it("shows amounts with their currency, VAT and note", () => {
+    const output = formatPublicationDetails(
+      {
+        "project-info": {
+          documentsCosts: { currency: "chf", price: 150 },
+          documentsCostsNote: { de: "Pro Exemplar" },
+        } as object,
+        terms: {
+          compensation: { currency: "chf", price: 0 },
+          totalPrice: { currency: "eur", price: 200000, vatType: "no_vat" },
+        } as object,
+        decision: {
+          totalPriceRange: {
+            currency: "chf",
+            vatType: "full",
+            range: { from: 100, to: 250.5 },
+          },
+        } as object,
+      },
+      "de"
+    );
+    expect(output).toContain("- **Document costs:** 150 CHF — Pro Exemplar\n");
+    expect(output).toContain("- **Compensation:** 0 CHF\n");
+    expect(output).toContain("- **Total price:** 200000 EUR (no_vat)\n");
+    expect(output).toContain("- **Price range:** 100 to 250.5 CHF (full)\n");
+    // The fixture has these objects with every value null.
+    const empty = formatPublicationDetails(
+      loadFixture("publication-details-award.json"),
+      "de"
+    );
+    expect(empty).not.toContain("Price range");
+  });
+
+  it("shows the notice of an offering phase, the CPC label and the expected date", () => {
+    const output = formatPublicationDetails(
+      {
+        notice: { notice: { fr: "<p>Phase d'offre ouverte</p>" } },
+        procurement: {
+          cpcCode: {
+            code: "60178cd7-4296-4b50-8d27-9d825020767c",
+            label: { fr: "Bâti" },
+          },
+        } as object,
+        dates: {
+          publicationDateForecast: "2027-02-01",
+        } as object,
+      },
+      "fr"
+    );
+    expect(output).toContain("### Notice\n- **Text:** Phase d'offre ouverte\n");
+    expect(output).toContain("### Scope\n- **CPC classification:** Bâti\n");
+    expect(output).toContain("- **Call for tenders expected on:** 2027-02-01\n");
+  });
+
+  it("names the procurement recipient only when it is another office", () => {
+    const office = { name: { de: "Amt" }, city: "Bern" };
+    const info = { procOfficeAddress: office, procurementRecipientAddress: office };
+    const output = formatPublicationDetails({ "project-info": info as object }, "de");
+    expect(output).toContain("- **Contracting Authority:** Amt, Bern\n");
+    expect(output).not.toContain("Procurement Recipient");
+  });
+
+  it("leaves out a field whose shape changed instead of failing", () => {
+    const odd = {
+      correction: "x",
+      abandonment: { reasons: "none" },
+      lot: 4,
+      lots: [null, "x", {}, { lotNumber: {}, title: [] }],
+      procurement: {
+        bkpCodes: {},
+        cpcCode: "x",
+        contractPeriod: { dateRange: [{}, null] },
+        contractDays: 90,
+        orderAddress: "Bern",
+      },
+      "project-info": { offerLanguages: 3, offerAddress: null },
+      "participant-selection": { vendors: {} },
+      dates: { otherAppointments: [null, {}, { date: [] }], offerSubmission: false },
+      terms: { termsCriteria: {} },
+    } as unknown as PublicationDetails;
+    const output = formatPublicationDetails(odd, "de");
+    expect(output).toContain("## Publication Details");
+    expect(output).not.toMatch(/undefined|null|\[object/);
+    // No heading, bullet or period is left with nothing in it.
+    expect(output).not.toMatch(/### (Lots|Deadlines|Submission)|^\s*- *$|\? to \?/m);
+    expect(output).toContain("### Scope\n- **Contract period:** 90 days\n");
   });
 });

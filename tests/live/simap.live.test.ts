@@ -75,10 +75,13 @@ describe("tenders", () => {
   let awards: { projectId: string; publicationId: string }[] = [];
 
   it("search_tenders", async () => {
-    const text = await call("search_tenders", { publicationFrom: daysAgo(14) });
+    const text = await call("search_tenders", {
+      publicationFrom: daysAgo(14),
+      pubTypes: ["tender"],
+    });
     expect(text).toMatch(/\d+ result\(s\)/);
     projectId = /\*\*Project ID:\*\* (\S+)/.exec(text)?.[1];
-    expect(projectId, "no project in the last 14 days").toMatch(UUID);
+    expect(projectId, "no call for tenders in the last 14 days").toMatch(UUID);
   });
 
   it("search_tenders, filtered by publication type", async () => {
@@ -100,6 +103,11 @@ describe("tenders", () => {
     // when the publication details cannot be read.
     const text = await call("get_tender_details", { projectId });
     expect(text).toContain("## Publication Details");
+    // These fields are not in the response schema, so the tool leaves them out
+    // without an error if simap renames them.
+    expect(text).toMatch(/^- \*\*Contracting Authority:\*\* \S/m);
+    expect(text).toMatch(/^- \*\*Description:\*\* \S/m);
+    expect(text).toMatch(/^- \*\*Offer languages:\*\* \S/m);
   });
 
   it("get_publication_history", async ({ skip }) => {

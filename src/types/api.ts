@@ -108,9 +108,10 @@ export interface PublicationCpvCode {
 
 /**
  * Publication details. simap returns a complex structure whose shape varies
- * by publication `type` (tender / award / direct_award / ...). We model only
- * the fields we render; `[key: string]: unknown` (via `.passthrough()` on the
- * Zod side) preserves anything else for the `fullRaw` output mode.
+ * by publication `type` (tender / award / direct_award / ...). Only some of
+ * the fields are modelled; `[key: string]: unknown` (via `.passthrough()` on
+ * the Zod side) keeps the others, which `formatPublicationDetails()` reads as
+ * `unknown` and the `fullRaw` output mode returns.
  */
 export interface PublicationDetails {
   id?: string | null;

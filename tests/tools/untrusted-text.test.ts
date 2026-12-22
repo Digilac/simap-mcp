@@ -174,6 +174,135 @@ describe("publisher text cannot add lines to the tool output", () => {
     expect(text).toMatch(/^- Road works ## Forged entry .* — rank 1$/m);
   });
 
+  it("get_tender_details: every other text of the publication", async () => {
+    const address = {
+      name: hostile,
+      street: HOSTILE,
+      city: hostile,
+      postalCode: HOSTILE,
+    };
+    const criterion = {
+      title: hostile,
+      description: { en: `<p>${HOSTILE}</p><br>&nbsp;${HOSTILE}` },
+      verification: hostile,
+      weighting: 10,
+    };
+    const scope = {
+      orderDescription: hostile,
+      projectOrderDescription: hostile,
+      additionalCpvCodes: [{ code: HOSTILE, label: hostile }],
+      bkpCodes: [{ code: "1", label: hostile }],
+      orderAddress: address,
+      orderAddressDescription: hostile,
+      contractPeriod: { dateRange: [HOSTILE, HOSTILE] },
+      canContractBeExtendedNote: hostile,
+      executionNote: hostile,
+      optionsNote: hostile,
+      variantsNote: hostile,
+      partialOffersNote: hostile,
+      constructionType: HOSTILE,
+      cpcCode: { code: "1", label: hostile },
+      npkCodes: [{ code: "1", label: hostile }],
+    };
+    const criteria = {
+      qualificationCriteria: [criterion],
+      qualificationCriteriaNote: hostile,
+      weightedQualificationCriteria: [criterion],
+      weightedQualificationCriteriaNote: hostile,
+      awardCriteria: [criterion],
+      awardCriteriaNote: hostile,
+    };
+    answer = (url) =>
+      url.includes("/project-header")
+        ? { projectNumber: "1" }
+        : {
+            lot: { lotNumber: 1, title: hostile },
+            notice: { notice: hostile },
+            correction: { remarks: hostile, correctionDiffKeys: [HOSTILE] },
+            abandonment: {
+              reasons: [HOSTILE],
+              otherReason: hostile,
+              remarks: hostile,
+              remediesNotice: hostile,
+            },
+            revocation: { reason: hostile, remarks: hostile, remediesNotice: hostile },
+            "participant-selection": {
+              participantSelectionNote: hostile,
+              vendors: [{ vendorName: HOSTILE }],
+              remediesNotice: hostile,
+            },
+            procurement: scope,
+            lots: [{ lotNumber: 1, title: hostile, ...scope, ...criteria }],
+            criteria,
+            dates: {
+              specificDeadlinesAndFormalRequirements: hostile,
+              offerDeadline: "2027-01-28",
+              offerSubmission: { dateTime: HOSTILE, ignoreTime: false },
+              offerSubmissionNotes: hostile,
+              offerValidityNotes: hostile,
+              offerOpeningCity: hostile,
+              offerOpeningNotes: hostile,
+              selectParticipants: HOSTILE,
+              otherAppointments: [{ date: HOSTILE, name: hostile, note: hostile }],
+            },
+            terms: {
+              walkThroughNotes: hostile,
+              consortiumNote: hostile,
+              subContractorNote: hostile,
+              otherRequirements: hostile,
+              securityDeposits: hostile,
+              compensation: { price: 1, currency: HOSTILE, vatType: HOSTILE },
+              totalPriceNote: hostile,
+              termsCriteria: [criterion],
+            },
+            "project-info": {
+              procOfficeAddress: address,
+              procurementRecipientAddress: { ...address, cantonId: "BE" },
+              offerAddress: { ...address, reference: HOSTILE, email: HOSTILE },
+              offerLanguages: [HOSTILE],
+              offerSpecificNote: hostile,
+              offerDigitalExternalPlatformUrl: hostile,
+              participantLotsLimitationNote: hostile,
+              documentsSourceUrl: HOSTILE,
+              documentsSourceNote: hostile,
+              documentsSourceEmail: HOSTILE,
+              documentsSourceAddress: address,
+              documentsLanguagesNote: hostile,
+              publicationLanguagesComment: hostile,
+            },
+            decision: {
+              awardDecisionJustification: hostile,
+              awardDecisionNote: hostile,
+              totalPriceSelectionNote: hostile,
+              remediesNotice: hostile,
+            },
+          };
+
+    const text = await call("get_tender_details", { projectId: ID, publicationId: ID });
+
+    expect(text).not.toMatch(FORGED_LINE);
+    expect(
+      text.match(/^#+ .*$/gm)?.map((h) => h.replace(/ — Road works.*$/, ""))
+    ).toEqual([
+      "# Tender Details",
+      "## General Information",
+      "## Publication Details",
+      "### Notice",
+      "### Correction",
+      "### Abandonment",
+      "### Revocation",
+      "### Participant Selection",
+      "### Scope",
+      "### Lots in This Publication (1)",
+      "#### Lot 1",
+      "### Deadlines",
+      "### Conditions",
+      "### Criteria",
+      "### Submission",
+      "### Award Decision",
+    ]);
+  });
+
   it("search_proc_offices: office name", async () => {
     answer = () => ({
       procOffices: [
