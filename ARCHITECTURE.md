@@ -9,7 +9,7 @@ Claude / AI Assistant (MCP Client)
         │ stdio (JSON-RPC)
         ▼
 simap-mcp Server (FastMCP)
-  ├── tools/               → 15 tools exposed to the client
+  ├── tools/               → 16 tools exposed to the client
   ├── prompts/             → 1 prompt template (analyze_tender)
   ├── skills/              → 1 Skill (simap-workflow, MCP Skills extension)
   ├── api/client.ts        → centralized HTTP client
@@ -40,6 +40,8 @@ src/
 │   ├── search-tenders.ts         # search_tenders
 │   ├── search-tenders-params.ts  # SEARCH_TENDERS_PARAM_MAP + buildTenderSearchQuery()
 │   ├── search-awards.ts          # search_awards
+│   ├── list-domains.ts           # list_domains
+│   ├── domains.ts                # DOMAINS: lines of business and their CPV/BKP codes
 │   ├── search-filters.ts         # Input fields shared by search_tenders and search_awards
 │   ├── publication-reads.ts      # readPublications(): details of several search results
 │   ├── get-tender-details.ts     # get_tender_details
@@ -120,7 +122,7 @@ export function registerSearchTenders(server: FastMCP): void {
 
 Tools are grouped by domain (`codes/`, `organizations/`) with an `index.ts` that registers the group. The eight nomenclature tools (`search_*_codes` and `browse_*_tree` for CPV, BKP, NPK and OAG) share one implementation: `src/tools/codes/code-tool-factory.ts` holds the logic, and each tool file only passes its endpoint and wording to `defineSearchCodesTool()` or `defineBrowseTreeTool()` and re-exports the schema and `register*` function. Handlers return the Markdown text directly — FastMCP converts it into a text content block — or a `ToolResult` for error results (`toolErrorResult(text)` / `toToolErrorResult(error, ctx)`). Never `throw` from a handler to signal a user-facing error.
 
-`tests/server.test.ts` drives the real server through FastMCP's in-process `Client` and pins the 15 tool names, their titles and read-only annotations, the `required` lists, the validation-error shape, the prompt list, and the published Skill (over both a legacy and a modern 2026-07-28 connection).
+`tests/server.test.ts` drives the real server through FastMCP's in-process `Client` and pins the 16 tool names, their titles and read-only annotations, the `required` lists, the validation-error shape, the prompt list, and the published Skill (over both a legacy and a modern 2026-07-28 connection).
 
 ### Prompt Registration
 
@@ -185,23 +187,26 @@ The original error is always logged to stderr first for operator debugging.
 
 The simap API uses different parameter names than the tool surface. The mapping and default-filter logic live in `src/tools/search-tenders-params.ts` (`SEARCH_TENDERS_PARAM_MAP` constant, `buildTenderSearchQuery()` function), not inline in the handler.
 
-| User-facing             | simap API                | Transform        |
-| ----------------------- | ------------------------ | ---------------- |
-| `search`                | `search`                 | —                |
-| `publicationFrom`       | `newestPublicationFrom`  | —                |
-| `publicationUntil`      | `newestPublicationUntil` | —                |
-| `projectSubTypes`       | `projectSubTypes`        | skip empty array |
-| `cantons`               | `orderAddressCantons`    | skip empty array |
-| `processTypes`          | `processTypes`           | skip empty array |
-| `pubTypes`              | `newestPubTypes`         | skip empty array |
-| `cpvCodes`              | `cpvCodes`               | skip empty array |
-| `bkpCodes`              | `bkpCodes`               | skip empty array |
-| `issuedByOrganizations` | `issuedByOrganizations`  | skip empty array |
-| `lastItem`              | `lastItem`               | —                |
+| User-facing             | simap API                | Transform         |
+| ----------------------- | ------------------------ | ----------------- |
+| `search`                | `search`                 | —                 |
+| `publicationFrom`       | `newestPublicationFrom`  | —                 |
+| `publicationUntil`      | `newestPublicationUntil` | —                 |
+| `projectSubTypes`       | `projectSubTypes`        | skip empty array  |
+| `cantons`               | `orderAddressCantons`    | skip empty array  |
+| `processTypes`          | `processTypes`           | skip empty array  |
+| `pubTypes`              | `newestPubTypes`         | skip empty array  |
+| `domains`               | `cpvCodes`, `bkpCodes`   | replaced by codes |
+| `cpvCodes`              | `cpvCodes`               | skip empty array  |
+| `bkpCodes`              | `bkpCodes`               | skip empty array  |
+| `issuedByOrganizations` | `issuedByOrganizations`  | skip empty array  |
+| `lastItem`              | `lastItem`               | —                 |
 
 If no filter is provided, `publicationFrom` defaults to today's date so the API call does not return the full dataset.
 
 `search_awards` uses the same mapping, with `newestPubTypes` set to the award types.
+
+`domains` has no simap counterpart: `domainCodes()` (`src/tools/domains.ts`) turns it into `cpvCodes` and `bkpCodes`, added to those the user gives. simap keeps a tender that has any of the codes, of either nomenclature, or a code below one of them. It ignores a code that does not exist, so the live tests check the whole table against the official nomenclatures.
 
 ### Reading Several Publications
 

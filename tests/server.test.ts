@@ -2,7 +2,7 @@
  * End-to-end tests for the FastMCP server surface, driven through FastMCP's
  * in-process client (no stdio, no network).
  *
- * These guard the MCP contract that clients see: the 15 tool names, the
+ * These guard the MCP contract that clients see: the 16 tool names, the
  * advertised `inputSchema` (defaults must not be `required`), the shape of
  * validation errors (tool results the model can read, not protocol errors),
  * and the simap-workflow Skill (MCP Skills extension).
@@ -20,6 +20,7 @@ const SKILL_URI = "skill://simap-workflow/SKILL.md";
 const EXPECTED_TOOLS = [
   "search_tenders",
   "search_awards",
+  "list_domains",
   "get_tender_details",
   "search_cpv_codes",
   "list_cantons",
@@ -50,7 +51,7 @@ describe("simap MCP server (FastMCP)", () => {
     vi.restoreAllMocks();
   });
 
-  it("exposes exactly the 15 documented tools", async () => {
+  it("exposes exactly the 16 documented tools", async () => {
     const tools = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(EXPECTED_TOOLS);
   });
@@ -88,6 +89,7 @@ describe("simap MCP server (FastMCP)", () => {
     expect(required).toMatchObject({
       search_tenders: [],
       search_awards: [],
+      list_domains: [],
       get_tender_details: ["projectId"],
       search_cpv_codes: ["query"],
       search_bkp_codes: ["query"],

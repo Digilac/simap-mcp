@@ -4,6 +4,7 @@
  */
 
 import { z } from "zod";
+import { DOMAIN_IDS } from "./domains.js";
 
 /**
  * Valid Swiss canton codes.
@@ -83,6 +84,13 @@ export const searchFilterFields = {
     .max(5)
     .optional()
     .describe("Process types (open, selective, invitation, direct, no_process)"),
+  domains: z
+    .array(z.enum(DOMAIN_IDS))
+    .max(10)
+    .optional()
+    .describe(
+      "Lines of business, such as hvac, it or cleaning: a shortcut for the CPV and BKP codes that buyers use for them. Several domains add up, and cpvCodes and bkpCodes add to them. list_domains says what each one covers, in four languages"
+    ),
   cpvCodes: z
     .array(z.string().regex(/^[0-9]{8}$/))
     .max(50)

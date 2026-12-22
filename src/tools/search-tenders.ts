@@ -13,6 +13,7 @@ import { formatProject, formatHeader, formatOpenDeadline } from "../utils/format
 import { toolErrorResult, toToolErrorResult } from "../utils/errors.js";
 import { withOfficialNotice } from "../utils/official-notice.js";
 import { registerTool } from "../utils/register-tool.js";
+import { formatDomains } from "./domains.js";
 import { readPublications } from "./publication-reads.js";
 import { searchFilterFields, swappedDatesMessage } from "./search-filters.js";
 import { buildTenderSearchQuery } from "./search-tenders-params.js";
@@ -94,9 +95,10 @@ async function handler(params: SearchTendersInput) {
     });
 
     if (data.projects.length === 0) {
-      return params.lastItem
+      const message = params.lastItem
         ? "No results after this lastItem: the last page was reached."
         : "No tenders found matching these criteria.";
+      return `${message}\n\n${formatDomains(params.domains)}`.trimEnd();
     }
 
     // simap sends a token with every page that has results, the last one too: a
@@ -127,11 +129,12 @@ async function handler(params: SearchTendersInput) {
         : "";
 
     if (entries.length === 0) {
-      return `No open calls on this page.\n\n${leftOut}${nextPage}`.trimEnd();
+      return `No open calls on this page.\n\n${formatDomains(params.domains)}${leftOut}${nextPage}`.trimEnd();
     }
 
     const result =
       formatHeader("simap Search Results", entries.length) +
+      formatDomains(params.domains) +
       leftOut +
       entries.map((entry) => `${entry}\n---\n\n`).join("") +
       nextPage;
@@ -155,7 +158,7 @@ export function registerSearchTenders(server: FastMCP): void {
       name: "search_tenders",
       title: "Search Tenders",
       description:
-        "Search public tenders on simap.ch with filters by date, canton, CPV codes, and other criteria",
+        "Search public tenders on simap.ch with filters by date, canton, line of business, CPV codes, and other criteria",
       input: searchTendersInputSchema,
     },
     handler
