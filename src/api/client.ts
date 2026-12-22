@@ -7,6 +7,14 @@ import { SIMAP_API_BASE } from "./endpoints.js";
 import { SimapApiError } from "../types/api.js";
 import { SlidingWindowRateLimiter } from "./rate-limiter.js";
 import { ResponseCache } from "./response-cache.js";
+import { VERSION } from "../utils/version.js";
+
+/**
+ * Tells simap which software calls its API and where to reach its maintainers.
+ * The same for every user of a version: never add anything about the user, the
+ * machine or the MCP host.
+ */
+export const USER_AGENT = `simap-mcp/${VERSION} (+https://github.com/Digilac/simap-mcp)`;
 
 /**
  * TTL for reference data (cantons, institutions, CPV/BKP/NPK/OAG codes),
@@ -237,6 +245,7 @@ export class SimapClient {
           method: "GET",
           headers: {
             Accept: "application/json",
+            "User-Agent": USER_AGENT,
           },
           signal: controller.signal,
         });

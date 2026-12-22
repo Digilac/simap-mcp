@@ -14,6 +14,7 @@ import {
   type RetryOptions,
 } from "../../src/api/client.js";
 import { SimapApiError } from "../../src/types/api.js";
+import packageJson from "../../package.json" with { type: "json" };
 import { SlidingWindowRateLimiter } from "../../src/api/rate-limiter.js";
 
 const BASE = "https://example.test/api";
@@ -185,6 +186,18 @@ describe("SimapClient.get", () => {
     const client = newClient();
     const data = await client.get<{ ok: boolean }>("/ping");
     expect(data).toEqual({ ok: true });
+  });
+
+  it("identifies the software and its version, and nothing else, to simap", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await newClient().get("/ping");
+
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({
+      Accept: "application/json",
+      "User-Agent": `simap-mcp/${packageJson.version} (+https://github.com/Digilac/simap-mcp)`,
+    });
   });
 
   it("validates the response against a Zod schema", async () => {

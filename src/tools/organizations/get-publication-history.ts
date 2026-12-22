@@ -10,6 +10,7 @@ import { ENDPOINTS } from "../../api/endpoints.js";
 import { SimapApiError, type PastPublicationsResponse } from "../../types/api.js";
 import { PastPublicationsResponseSchema } from "../../types/schemas.js";
 import { toToolErrorResult, toolErrorResult } from "../../utils/errors.js";
+import { withOfficialNotice } from "../../utils/official-notice.js";
 import { registerTool } from "../../utils/register-tool.js";
 
 /**
@@ -89,7 +90,8 @@ async function handler(params: GetPublicationHistoryInput) {
 
     result += `*To see full details, use get_tender_details with the projectId of this project and one of these IDs as publicationId.*`;
 
-    return result;
+    // The tool has no `lang`: its whole output is in English.
+    return withOfficialNotice(result, "en");
   } catch (error) {
     // simap answers 400 when the project has lots and no lot is given. A
     // publication without history is a 200 with an empty list.

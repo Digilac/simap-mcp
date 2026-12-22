@@ -96,7 +96,20 @@ The server also provides:
 - **`analyze_tender`**, a prompt that turns a simap.ch link into a structured bid/no-bid analysis. In Claude Desktop, pick it from the "+" menu; in Claude Code, run `/mcp__simap__analyze_tender <link>`.
 - **`simap-workflow`**, a [Skill](./docs/tools.md#simap-workflow) that teaches the assistant how to chain the tools, in clients that load Skills from MCP servers.
 
-Requests to simap are limited to 60 per minute and retried when simap has a brief failure. Codes, cantons and institutions are cached for 24 hours; tenders are always fetched live.
+Requests to simap are limited to 60 per minute and retried when simap has a brief failure. Codes, cantons and institutions are cached for 24 hours; tenders are always fetched live. Each request tells simap the name and version of this server, and nothing about you.
+
+## Using simap data
+
+What the tools return is not an official publication: the data published on [simap.ch](https://www.simap.ch/) are authoritative. Every answer that shows publications ends with that notice.
+
+simap's [API terms](https://www.simap.ch/en/about/legal) (GTC tab) apply to the data. They allow commercial use and passing publications on to others. If you do, among other conditions:
+
+- keep the notice, and do not change the content;
+- keep your own comments visibly separate from simap's data;
+- wait until 8:00 on the day of publication;
+- hold the people you give the data to to the same terms.
+
+This is a summary: the terms themselves decide.
 
 ## Documentation
 

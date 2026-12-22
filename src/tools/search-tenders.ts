@@ -11,6 +11,7 @@ import type { ProjectsSearchResponse } from "../types/api.js";
 import { ProjectsSearchResponseSchema } from "../types/schemas.js";
 import { formatProject, formatHeader } from "../utils/formatting.js";
 import { toolErrorResult, toToolErrorResult } from "../utils/errors.js";
+import { withOfficialNotice } from "../utils/official-notice.js";
 import { registerTool } from "../utils/register-tool.js";
 import { buildTenderSearchQuery } from "./search-tenders-params.js";
 
@@ -187,7 +188,7 @@ async function handler(params: SearchTendersInput) {
       result += `There may be more results. Use lastItem: "${data.pagination.lastItem}" to retrieve the next page.*`;
     }
 
-    return result;
+    return withOfficialNotice(result, lang);
   } catch (error) {
     return toToolErrorResult(error, {
       toolName: "search_tenders",

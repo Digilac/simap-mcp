@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { Client } from "@prefecthq/fastmcp-ts/client";
 import { getPublicationHistoryInputSchema as schema } from "../../src/tools/organizations/get-publication-history.js";
+import { OFFICIAL_NOTICE } from "../../src/utils/official-notice.js";
 import {
   API,
   callTool,
@@ -113,7 +114,8 @@ describe("get_publication_history handler", () => {
         "- **Project Type:** service\n" +
         "- **Process:** open\n" +
         `- **ID:** \`${PAST_ID}\`\n\n` +
-        "*To see full details, use get_tender_details with the projectId of this project and one of these IDs as publicationId.*"
+        "*To see full details, use get_tender_details with the projectId of this project and one of these IDs as publicationId.*\n\n" +
+        `> ${OFFICIAL_NOTICE.en}\n`
     );
   });
 

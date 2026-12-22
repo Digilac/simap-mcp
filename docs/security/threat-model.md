@@ -63,7 +63,7 @@ The server holds no secrets of its own: it reads no API key, token or password.
 
 ## Sensitive data flows
 
-- **Queries leave the machine** in HTTPS requests that start at `www.simap.ch` (see boundary 2 for redirects).
+- **Queries leave the machine** in HTTPS requests that start at `www.simap.ch` (see boundary 2 for redirects). Their `User-Agent` tells simap which version of simap-mcp is asking. It is the same for every user of that version.
 - **Queries reach the logs** only when `SIMAP_MCP_DEBUG` is set: the default log line is the endpoint path without its query string. Tender and publication IDs are part of that path. On failure the raw error is logged as well, and it can quote part of simap's response. Hosts often retain stderr.
 - **Nothing is written to disk.** Reference data is cached in memory (`ResponseCache`, 500 entries, 24 hours) under its full URL, so the terms of a code search stay in the process's memory. 24 hours is how long an entry is reused, not how long it is kept: an expired entry is only removed when the same URL is requested again, when the cache is full and it is the least recently used, or when the process exits. Tenders are never cached.
 

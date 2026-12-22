@@ -12,6 +12,7 @@ import type { ProjectHeader, PublicationDetails } from "../types/api.js";
 import { ProjectHeaderSchema, PublicationDetailsSchema } from "../types/schemas.js";
 import { formatProjectHeader, formatPublicationDetails } from "../utils/formatting.js";
 import { toToolErrorResult, toolErrorResult } from "../utils/errors.js";
+import { withOfficialNotice } from "../utils/official-notice.js";
 import { registerTool } from "../utils/register-tool.js";
 
 /** A publication ID, whether the caller or simap supplies it. */
@@ -159,7 +160,7 @@ export async function handler(params: GetTenderDetailsInput) {
       }
     }
 
-    return result;
+    return withOfficialNotice(result, lang);
   } catch (error) {
     return toToolErrorResult(error, {
       toolName: "get_tender_details",

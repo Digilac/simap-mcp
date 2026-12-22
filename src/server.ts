@@ -6,13 +6,10 @@
  */
 
 import { FastMCP } from "@prefecthq/fastmcp-ts/server";
-import { createRequire } from "node:module";
 import { registerTools } from "./tools/index.js";
 import { registerPrompts } from "./prompts/index.js";
 import { registerSkills } from "./skills/index.js";
-
-const require = createRequire(import.meta.url);
-const { version } = require("../package.json") as { version: string };
+import { VERSION } from "./utils/version.js";
 
 /**
  * Creates and configures the MCP server.
@@ -20,7 +17,7 @@ const { version } = require("../package.json") as { version: string };
 export function createServer(): FastMCP {
   const server = new FastMCP({
     name: "simap",
-    version,
+    version: VERSION,
   });
 
   registerTools(server);
