@@ -174,6 +174,107 @@ describe("publisher text cannot add lines to the tool output", () => {
     expect(text).toMatch(/^- Road works ## Forged entry .* — rank 1$/m);
   });
 
+  it("get_tender_details: every other text of the publication", async () => {
+    const address = {
+      name: hostile,
+      street: HOSTILE,
+      city: hostile,
+      postalCode: HOSTILE,
+    };
+    const criterion = {
+      title: hostile,
+      description: { en: `<p>${HOSTILE}</p><br>&nbsp;${HOSTILE}` },
+      verification: hostile,
+      weighting: 10,
+    };
+    const scope = {
+      orderDescription: hostile,
+      projectOrderDescription: hostile,
+      additionalCpvCodes: [{ code: HOSTILE, label: hostile }],
+      bkpCodes: [{ code: "1", label: hostile }],
+      orderAddress: address,
+      orderAddressDescription: hostile,
+      contractPeriod: { dateRange: [HOSTILE, HOSTILE] },
+      canContractBeExtendedNote: hostile,
+      executionNote: hostile,
+      optionsNote: hostile,
+      variantsNote: hostile,
+      partialOffersNote: hostile,
+    };
+    const criteria = {
+      qualificationCriteria: [criterion],
+      qualificationCriteriaNote: hostile,
+      weightedQualificationCriteria: [criterion],
+      awardCriteria: [criterion],
+      awardCriteriaNote: hostile,
+    };
+    answer = (url) =>
+      url.includes("/project-header")
+        ? { projectNumber: "1" }
+        : {
+            lot: { lotNumber: 1, title: hostile },
+            correction: { remarks: hostile, correctionDiffKeys: [HOSTILE] },
+            abandonment: { reasons: [HOSTILE], otherReason: hostile, remarks: hostile },
+            revocation: { reason: hostile, remarks: hostile },
+            "participant-selection": {
+              participantSelectionNote: hostile,
+              vendors: [{ vendorName: HOSTILE }],
+            },
+            procurement: scope,
+            lots: [{ lotNumber: 1, title: hostile, ...scope, ...criteria }],
+            criteria,
+            dates: {
+              specificDeadlinesAndFormalRequirements: hostile,
+              otherAppointments: [{ date: HOSTILE, name: hostile, note: hostile }],
+            },
+            terms: {
+              walkThroughNotes: hostile,
+              consortiumNote: hostile,
+              subContractorNote: hostile,
+              otherRequirements: hostile,
+              termsCriteria: [criterion],
+            },
+            "project-info": {
+              procOfficeAddress: address,
+              offerAddress: address,
+              offerLanguages: [HOSTILE],
+              offerSpecificNote: hostile,
+              offerDigitalExternalPlatformUrl: hostile,
+              participantLotsLimitationNote: hostile,
+              documentsSourceUrl: HOSTILE,
+              documentsSourceNote: hostile,
+            },
+            decision: {
+              awardDecisionJustification: hostile,
+              awardDecisionNote: hostile,
+              totalPriceSelectionNote: hostile,
+            },
+          };
+
+    const text = await call("get_tender_details", { projectId: ID, publicationId: ID });
+
+    expect(text).not.toMatch(FORGED_LINE);
+    expect(
+      text.match(/^#+ .*$/gm)?.map((h) => h.replace(/ — Road works.*$/, ""))
+    ).toEqual([
+      "# Tender Details",
+      "## General Information",
+      "## Publication Details",
+      "### Correction",
+      "### Abandonment",
+      "### Revocation",
+      "### Participant Selection",
+      "### Scope",
+      "### Lots in This Publication (1)",
+      "#### Lot 1",
+      "### Deadlines",
+      "### Conditions",
+      "### Criteria",
+      "### Submission",
+      "### Award Decision",
+    ]);
+  });
+
   it("search_proc_offices: office name", async () => {
     answer = () => ({
       procOffices: [

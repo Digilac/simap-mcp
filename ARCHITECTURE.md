@@ -147,6 +147,10 @@ Caching is opt-in per call: passing `cacheTtlMs` stores the validated response i
 
 `getTranslation(t, lang)` extracts text with fallback: requested lang -> de -> fr -> en -> it.
 
+### Publication Details
+
+`formatPublicationDetails()` (`src/utils/formatting.ts`) renders two kinds of fields. Those listed in `PublicationDetailsSchema` are validated. The others (buyer, scope, lots, criteria, submission, reasons for an abandonment…) pass through the schema untouched and are read as `unknown`: a field that simap drops or reshapes is left out instead of failing the tool. The live smoke test checks that the main ones still show. Their text goes through `plainText()`, which removes simap's HTML and, like `singleLine()`, keeps the text on one line.
+
 ### Error Handling
 
 Tool handlers convert caught errors through `toToolErrorResult()` (`src/utils/errors.ts`), which returns a FastMCP `ToolResult` (`isError: true`) with a user-facing message that distinguishes:

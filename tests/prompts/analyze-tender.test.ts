@@ -97,6 +97,10 @@ describe("analyze_tender", () => {
       }
     });
 
+    it("sends the model to the full response before it calls something missing", () => {
+      expect(buildAnalyzeTenderPrompt({ url: URL_FR })).toContain("`fullRaw: true`");
+    });
+
     it("forbids inventing missing information", () => {
       expect(buildAnalyzeTenderPrompt({ url: URL_FR })).toContain(
         "Not specified in the publication"

@@ -83,7 +83,7 @@ Three to five bullet points summarising the opportunity, the main effort drivers
  * Rules the model follows while writing the analysis, as a Markdown list.
  * Shared with the `simap-workflow` Skill, like {@link TENDER_ANALYSIS_SECTIONS}.
  */
-export const TENDER_ANALYSIS_RULES = `- Never invent information. When a field is missing from the tool output, write "Not specified in the publication".
+export const TENDER_ANALYSIS_RULES = `- Never invent information. When something is missing from the \`get_tender_details\` output, call it again with \`fullRaw: true\` and look for it in the full response. Write "Not specified in the publication" only when it is not there either.
 - Quote amounts, dates and criteria exactly as published.
 - If the latest publication is a cancellation or an award, say so at the top of the analysis.
 - If a tool returns an error, follow what it says to fix the call. Otherwise report it and stop instead of guessing.`;

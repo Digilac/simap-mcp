@@ -2,7 +2,7 @@
  * Markdown formatting utilities.
  */
 
-import type { Language } from "../types/index.js";
+import type { Language, Translation } from "../types/index.js";
 import type {
   ProjectSearchEntry,
   ProjectHeader,
@@ -81,6 +81,105 @@ export function formatInlineCode(value: string): string {
   const fence = "`".repeat(longestRun + 1);
   const pad = cleaned.startsWith("`") || cleaned.endsWith("`") ? " " : "";
   return `${fence}${pad}${cleaned}${pad}${fence}`;
+}
+
+/**
+ * Publication fields that the response schema does not list. simap decides
+ * which ones it sends and in what shape, so they are read as `unknown`: a
+ * field with an unexpected shape is left out instead of failing the tool.
+ */
+type Fields = Record<string, unknown>;
+
+function toFields(value: unknown): Fields {
+  return typeof value === "object" && value !== null ? (value as Fields) : {};
+}
+
+function toList(value: unknown): Fields[] {
+  return Array.isArray(value) ? value.map(toFields) : [];
+}
+
+/** The tags of simap's rich-text editor. Any other `<…>` is text: `< 5 m`. */
+const HTML_TAG =
+  /<(\/?)(p|br|div|ul|ol|li|h[1-6]|table|tbody|tr|td|th|strong|b|em|i|u|s|span|a)(?:\s[^<>]*)?\/?>/gi;
+const INLINE_TAG = /^(strong|b|em|i|u|s|span|a)$/i;
+const HTML_ENTITIES: Record<string, string> = {
+  "&nbsp;": " ",
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+};
+
+/**
+ * Turns a simap value (translation, string, number or flag) into plain text on
+ * one line. Descriptions come as HTML, so tags are removed and entities
+ * decoded. Like {@link singleLine}, the result cannot add lines to the output.
+ */
+export function plainText(value: unknown, lang: Language): string {
+  if (typeof value === "number") return String(value);
+  if (typeof value === "boolean") return value ? "yes" : "no";
+  const text: unknown =
+    typeof value === "string"
+      ? value
+      : getTranslation(toFields(value) as Translation, lang);
+  if (typeof text !== "string") return "";
+
+  const withoutHtml = text
+    .replace(HTML_TAG, (_, closing: string, tag: string) => {
+      if (INLINE_TAG.test(tag)) return "";
+      return tag.toLowerCase() === "li" && !closing ? " • " : " ";
+    })
+    .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/g, (entity) => HTML_ENTITIES[entity]);
+  return singleLine(withoutHtml).replace(/\s+/g, " ").trim();
+}
+
+/** A `- **Label:** value` line, or nothing when there is no value. */
+function line(label: string, value: string): string {
+  return value ? `- **${label}:** ${value}\n` : "";
+}
+
+/** A yes/no field with its note. `not_specified` says nothing, so it is dropped. */
+function withNote(flag: unknown, note: unknown, lang: Language): string {
+  const answer = plainText(flag, lang);
+  return [answer === "not_specified" ? "" : answer, plainText(note, lang)]
+    .filter(Boolean)
+    .join(" — ");
+}
+
+/** `{ dateRange: [from, to] }`, or a number of days. */
+function formatPeriod(period: unknown, days: unknown, lang: Language): string {
+  const { dateRange } = toFields(period);
+  if (Array.isArray(dateRange) && dateRange.length > 0) {
+    return dateRange.map((date) => plainText(date, lang) || "?").join(" to ");
+  }
+  return typeof days === "number" ? `${days} days` : "";
+}
+
+function formatAddress(value: unknown, lang: Language): string {
+  const address = toFields(value);
+  const text = (key: string) => plainText(address[key], lang);
+  const town = [text("postalCode"), text("city")].filter(Boolean).join(" ");
+  return [text("name"), text("street"), town, text("cantonId")]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function formatStrings(value: unknown, lang: Language): string {
+  return Array.isArray(value)
+    ? value
+        .map((item) => plainText(item, lang))
+        .filter(Boolean)
+        .join(", ")
+    : "";
+}
+
+function formatCodes(value: unknown, lang: Language): string {
+  return toList(value)
+    .map(({ code, label }) => [plainText(code, lang), plainText(label, lang)])
+    .map((parts) => parts.filter(Boolean).join(" "))
+    .filter(Boolean)
+    .join("; ");
 }
 
 /**
@@ -202,8 +301,16 @@ export function formatPublicationDetails(
 
   parts.push(formatPublicationInfoSection(details, lang));
 
+  parts.push(...formatStatusSections(details, lang));
+
   const cpv = formatCpvSection(details, lang);
   if (cpv) parts.push(cpv);
+
+  const scope = formatScope(toFields(details.procurement), lang);
+  if (scope) parts.push(`### Scope\n${scope}`);
+
+  const lots = formatLotDetailsSection(details, lang);
+  if (lots) parts.push(lots);
 
   const deadlines = formatDeadlinesSection(details, lang);
   if (deadlines) parts.push(deadlines);
@@ -213,6 +320,9 @@ export function formatPublicationDetails(
 
   const criteria = formatCriteriaSection(details, lang);
   if (criteria) parts.push(criteria);
+
+  const submission = formatSubmissionSection(details, lang);
+  if (submission) parts.push(submission);
 
   const award = formatAwardDecisionSection(details, lang);
   if (award) parts.push(award);
@@ -258,6 +368,17 @@ function formatPublicationInfoSection(
     out += `- **Publication Date:** ${base.publicationDate}\n`;
   }
   if (typeLine) out += `- **Type:** ${typeLine}\n`;
+  out += line(
+    "Contracting Authority",
+    formatAddress(toFields(info).procOfficeAddress, lang)
+  );
+  // Awards, abandonments and participant selections can concern a single lot.
+  const lot = toFields(details.lot ?? details.abandonedLot);
+  out += line("Lot", formatLotName(lot, lang));
+  out += line(
+    "Under International Agreements (WTO/GPA)",
+    plainText(toFields(base ?? info).stateContractArea, lang)
+  );
   if (details.hasProjectDocuments !== undefined && details.hasProjectDocuments !== null) {
     out += `- **Has Project Documents:** ${details.hasProjectDocuments ? "yes" : "no"}\n`;
   }
@@ -281,6 +402,129 @@ function formatCpvSection(details: PublicationDetails, lang: Language): string |
   return out;
 }
 
+/** `12 — Title`, or an empty string for a publication that names no lot. */
+function formatLotName(lot: Fields, lang: Language): string {
+  return [plainText(lot.lotNumber, lang), plainText(lot.title, lang)]
+    .filter(Boolean)
+    .join(" — ");
+}
+
+/**
+ * Renders what a correction, an abandonment, a revocation or a participant
+ * selection says: what changed, why, and who was selected.
+ */
+function formatStatusSections(details: PublicationDetails, lang: Language): string[] {
+  const correction = toFields(details.correction);
+  const abandonment = toFields(details.abandonment);
+  const revocation = toFields(details.revocation);
+  const selection = toFields(details["participant-selection"]);
+  const participants = toList(selection.vendors)
+    .map(({ vendorName }) => plainText(vendorName, lang))
+    .filter(Boolean)
+    .map((name) => `  - ${name}\n`);
+
+  const sections = {
+    Correction:
+      line("Remarks", plainText(correction.remarks, lang)) +
+      line("Changed fields", formatStrings(correction.correctionDiffKeys, lang)),
+    Abandonment:
+      line("Reasons", formatStrings(abandonment.reasons, lang)) +
+      line("Other reason", plainText(abandonment.otherReason, lang)) +
+      line("Remarks", plainText(abandonment.remarks, lang)),
+    Revocation:
+      line("Reason", plainText(revocation.reason, lang)) +
+      line("Remarks", plainText(revocation.remarks, lang)),
+    "Participant Selection":
+      line("Note", plainText(selection.participantSelectionNote, lang)) +
+      (participants.length > 0
+        ? `- **Selected participants:** ${participants.length}\n${participants.join("")}`
+        : ""),
+  };
+  return Object.entries(sections)
+    .filter(([, body]) => body)
+    .map(([title, body]) => `### ${title}\n${body}`);
+}
+
+/**
+ * Renders what is being procured, where and when. simap uses the same fields
+ * for the whole contract (`procurement`) and for each lot.
+ */
+function formatScope(source: Fields, lang: Language): string {
+  const text = (key: string) => plainText(source[key], lang);
+  const place = [
+    formatAddress(source.orderAddress, lang),
+    text("orderAddressDescription"),
+  ];
+  return (
+    line("Project description", text("projectOrderDescription")) +
+    line("Description", text("orderDescription")) +
+    line("Additional CPV codes", formatCodes(source.additionalCpvCodes, lang)) +
+    line("BKP codes", formatCodes(source.bkpCodes, lang)) +
+    line("Place of performance", place.filter(Boolean).join(" — ")) +
+    line(
+      "Contract period",
+      formatPeriod(source.contractPeriod, source.contractDays, lang)
+    ) +
+    line(
+      "Contract extension",
+      withNote(source.canContractBeExtended, source.canContractBeExtendedNote, lang)
+    ) +
+    line(
+      "Execution period",
+      formatPeriod(source.executionPeriod, source.executionDays, lang)
+    ) +
+    line("Execution note", text("executionNote")) +
+    line("Options", withNote(source.options, source.optionsNote, lang)) +
+    line("Variants", withNote(source.variants, source.variantsNote, lang)) +
+    line("Partial offers", withNote(source.partialOffers, source.partialOffersNote, lang))
+  );
+}
+
+/**
+ * Renders the lots of this publication, each with its own scope and criteria.
+ * The project header already lists every lot of the project with its IDs.
+ */
+function formatLotDetailsSection(
+  details: PublicationDetails,
+  lang: Language
+): string | null {
+  const lots = toList(details.lots);
+  if (lots.length === 0) return null;
+  const blocks = lots.map(
+    (lot) =>
+      `\n#### Lot ${formatLotName(lot, lang)}\n` +
+      formatScope(lot, lang) +
+      formatCriteria(lot, lang)
+  );
+  return `### Lots in This Publication (${lots.length})\n${blocks.join("")}`;
+}
+
+/**
+ * Renders how to submit an offer and where the tender documents are.
+ */
+function formatSubmissionSection(
+  details: PublicationDetails,
+  lang: Language
+): string | null {
+  const info = toFields(details["project-info"]);
+  const text = (key: string) => plainText(info[key], lang);
+  const body =
+    line("Offer languages", formatStrings(info.offerLanguages, lang)) +
+    line("Offer channels", formatStrings(info.offerTypes, lang)) +
+    line("Offer address", formatAddress(info.offerAddress, lang)) +
+    line("Offer platform", text("offerDigitalExternalPlatformUrl")) +
+    line("Offer note", text("offerSpecificNote")) +
+    line(
+      "Limit on lots per bidder",
+      withNote(info.participantLotsLimitation, info.participantLotsLimitationNote, lang)
+    ) +
+    line("Document languages", formatStrings(info.documentsLanguages, lang)) +
+    line("Document source", text("documentsSourceType")) +
+    line("Document link", text("documentsSourceUrl")) +
+    line("Document note", text("documentsSourceNote"));
+  return body ? `### Submission\n${body}` : null;
+}
+
 /**
  * Renders submission / opening / validity deadlines and Q&A rounds.
  * Returns null when `details.dates` is missing or contains no displayable field,
@@ -293,8 +537,19 @@ function formatDeadlinesSection(
   const dates = details.dates;
   if (!dates) return null;
 
+  const more = toFields(dates);
+  const extra =
+    line("Documents available", formatPeriod(more.documentsAvailable, undefined, lang)) +
+    line(
+      "Formal requirements",
+      plainText(more.specificDeadlinesAndFormalRequirements, lang)
+    );
+  const appointments = toList(more.otherAppointments);
+
   const qnas = dates.qnas ?? [];
   const hasAny =
+    extra ||
+    appointments.length > 0 ||
     dates.offerDeadline ||
     dates.offerOpening?.dateTime ||
     dates.offerValidityDeadlineDays != null ||
@@ -307,12 +562,22 @@ function formatDeadlinesSection(
     out += `- **Submission Deadline:** ${dates.offerDeadline}\n`;
   }
   if (dates.offerOpening?.dateTime) {
-    out += `- **Offer Opening:** ${dates.offerOpening.dateTime}\n`;
+    // `ignoreTime` marks a date without a time, sent as midnight.
+    const { dateTime, ignoreTime } = dates.offerOpening;
+    out += `- **Offer Opening:** ${ignoreTime ? dateTime.slice(0, 10) : dateTime}\n`;
   }
   if (dates.offerValidityDeadlineDate) {
     out += `- **Offer Validity Until:** ${dates.offerValidityDeadlineDate}\n`;
   } else if (dates.offerValidityDeadlineDays != null) {
     out += `- **Offer Validity:** ${dates.offerValidityDeadlineDays} days\n`;
+  }
+  out += extra;
+  if (appointments.length > 0) {
+    out += `\n**Other Appointments:**\n`;
+    for (const { date, name, note } of appointments) {
+      const parts = [date, name, note].map((part) => plainText(part, lang));
+      out += `- ${parts.filter(Boolean).join(" — ")}\n`;
+    }
   }
   if (qnas.length > 0) {
     out += `\n**Q&A Rounds:**\n`;
@@ -343,7 +608,17 @@ function formatTermsSection(details: PublicationDetails, lang: Language): string
     ? getTranslation(terms.termsOfPayment, lang)
     : "";
 
+  const more = toFields(terms);
+  // A site visit can be mandatory, and missing it excludes the bidder.
+  const extra =
+    line("Site visit", plainText(more.walkThroughNotes, lang)) +
+    line("Consortium note", plainText(more.consortiumNote, lang)) +
+    line("Subcontracting note", plainText(more.subContractorNote, lang)) +
+    line("Other requirements", plainText(more.otherRequirements, lang)) +
+    formatCriteriaList("Participation conditions listed", more.termsCriteria, lang);
+
   const hasAny =
+    extra ||
     terms.consortiumAllowed ||
     terms.subContractorAllowed ||
     terms.termsType ||
@@ -363,6 +638,7 @@ function formatTermsSection(details: PublicationDetails, lang: Language): string
   if (terms.termsType) {
     out += `- **Terms type:** ${terms.termsType}\n`;
   }
+  out += extra;
   if (termsNote) {
     out += `- **Terms note:** ${escapeInlineCode(termsNote)}\n`;
   }
@@ -379,54 +655,63 @@ function formatTermsSection(details: PublicationDetails, lang: Language): string
 }
 
 /**
- * Renders qualification and award criteria (counts + notes).
- * Returns null when no criteria metadata is present on the publication.
+ * Renders a list of criteria: how many there are, then each one with its
+ * weighting, its description and the proof it asks for.
  */
+function formatCriteriaList(label: string, value: unknown, lang: Language): string {
+  const criteria = toList(value);
+  if (criteria.length === 0) return "";
+  const items = criteria.map((criterion) => {
+    const weighting = plainText(criterion.weighting, lang);
+    const proof = plainText(criterion.verification, lang);
+    const parts = [
+      plainText(criterion.title, lang),
+      weighting && `weighting ${weighting}`,
+      plainText(criterion.description, lang),
+      proof && `proof: ${proof}`,
+    ].filter(Boolean);
+    return parts.length > 0 ? `  - ${parts.join(" — ")}\n` : "";
+  });
+  return `- **${label}:** ${criteria.length}\n${items.join("")}`;
+}
+
+/**
+ * Renders the qualification and award criteria of a publication or of one lot:
+ * a project with lots has no criteria of its own.
+ */
+function formatCriteria(source: Fields, lang: Language): string {
+  const text = (key: string) => plainText(source[key], lang);
+  return (
+    line(
+      "Qualification criteria in documents",
+      text("qualificationCriteriaInDocuments")
+    ) +
+    formatCriteriaList(
+      "Qualification criteria listed",
+      source.qualificationCriteria,
+      lang
+    ) +
+    line(
+      "Qualification criteria note",
+      escapeInlineCode(text("qualificationCriteriaNote"))
+    ) +
+    formatCriteriaList(
+      "Weighted qualification criteria listed",
+      source.weightedQualificationCriteria,
+      lang
+    ) +
+    line("Award criteria selection", text("awardCriteriaSelection")) +
+    formatCriteriaList("Award criteria listed", source.awardCriteria, lang) +
+    line("Award criteria note", escapeInlineCode(text("awardCriteriaNote")))
+  );
+}
+
 function formatCriteriaSection(
   details: PublicationDetails,
   lang: Language
 ): string | null {
-  const criteria = details.criteria;
-  if (!criteria) return null;
-
-  const qualNote = criteria.qualificationCriteriaNote
-    ? getTranslation(criteria.qualificationCriteriaNote, lang)
-    : "";
-  const awardNote = criteria.awardCriteriaNote
-    ? getTranslation(criteria.awardCriteriaNote, lang)
-    : "";
-  const qualCount = criteria.qualificationCriteria?.length ?? 0;
-  const awardCount = criteria.awardCriteria?.length ?? 0;
-
-  const hasAny =
-    criteria.qualificationCriteriaInDocuments ||
-    criteria.awardCriteriaSelection ||
-    qualNote ||
-    awardNote ||
-    qualCount > 0 ||
-    awardCount > 0;
-  if (!hasAny) return null;
-
-  let out = `### Criteria\n`;
-  if (criteria.qualificationCriteriaInDocuments) {
-    out += `- **Qualification criteria in documents:** ${criteria.qualificationCriteriaInDocuments}\n`;
-  }
-  if (qualCount > 0) {
-    out += `- **Qualification criteria listed:** ${qualCount}\n`;
-  }
-  if (qualNote) {
-    out += `- **Qualification criteria note:** ${escapeInlineCode(qualNote)}\n`;
-  }
-  if (criteria.awardCriteriaSelection) {
-    out += `- **Award criteria selection:** ${criteria.awardCriteriaSelection}\n`;
-  }
-  if (awardCount > 0) {
-    out += `- **Award criteria listed:** ${awardCount}\n`;
-  }
-  if (awardNote) {
-    out += `- **Award criteria note:** ${escapeInlineCode(awardNote)}\n`;
-  }
-  return out;
+  const body = formatCriteria(toFields(details.criteria), lang);
+  return body ? `### Criteria\n${body}` : null;
 }
 
 /**
@@ -442,10 +727,16 @@ function formatAwardDecisionSection(
   if (!decision) return null;
 
   const vendors = decision.vendors ?? [];
+  const more = toFields(decision);
+  const extra =
+    line("Price note", plainText(more.totalPriceSelectionNote, lang)) +
+    line("Justification", plainText(more.awardDecisionJustification, lang)) +
+    line("Note", plainText(more.awardDecisionNote, lang));
   const hasAny =
     decision.awardDecisionDate ||
     decision.numberOfSubmissions != null ||
     decision.totalPriceSelection ||
+    extra ||
     vendors.length > 0;
   if (!hasAny) return null;
 
@@ -459,6 +750,7 @@ function formatAwardDecisionSection(
   if (decision.totalPriceSelection) {
     out += `- **Total Price Basis:** ${decision.totalPriceSelection}\n`;
   }
+  out += extra;
   if (vendors.length > 0) {
     out += `\n**Awardees:**\n`;
     for (const v of vendors) {
