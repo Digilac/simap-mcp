@@ -27,6 +27,8 @@ export interface LotEntry {
   lotNumber: number;
   lotTitle?: Translation | null;
   pubType?: string | null;
+  publicationId?: string | null;
+  publicationDate?: string | null;
 }
 
 /**

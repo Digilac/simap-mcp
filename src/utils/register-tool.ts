@@ -2,7 +2,7 @@
  * Shared FastMCP tool registration.
  *
  * Every tool goes through `registerTool()` so three protocol-level details are
- * handled in one place rather than in 14 files:
+ * handled in one place rather than in 15 files:
  *
  * 1. **Advertised JSON Schema** — FastMCP auto-generates `inputSchema` from the
  *    Zod schema in *output* mode, which marks fields with `.default()` as

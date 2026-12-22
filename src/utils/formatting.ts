@@ -712,6 +712,37 @@ export function formatTimeLeft(
 }
 
 /**
+ * The deadline to submit or apply of one search result, with the days left, or
+ * null when it has passed. A result without a readable deadline is kept and says
+ * so: dropping it would hide a call that may be open. `details` is undefined
+ * when simap did not return them.
+ */
+export function formatOpenDeadline(
+  details: PublicationDetails | undefined,
+  lang: Language,
+  now: Date = new Date()
+): string | null {
+  const heading = `\n### Deadline\n`;
+  if (!details) {
+    return `${heading}*Not checked: the details of this publication could not be read. Try get_tender_details.*\n`;
+  }
+  const deadline = details.dates?.offerDeadline;
+  const result = deadline ? timeLeft(deadline, now) : undefined;
+  if (!result) {
+    return `${heading}*Not checked: the publication gives no deadline that can be read.*\n`;
+  }
+  if (result.left === "passed") return null;
+
+  const label = offerDeadlineLabel(
+    formatDate(toFields(details.dates).offerSubmission, lang)
+  );
+  return (
+    `${heading}- **${label}:** ${deadline}\n` +
+    `- **Time left (calculated by simap-mcp, Swiss time):** ${result.left}\n`
+  );
+}
+
+/**
  * Renders submission / opening / validity deadlines and Q&A rounds.
  * Returns null when `details.dates` is missing or contains no displayable field,
  * so the section header is not emitted for empty payloads (common on awards).
@@ -965,41 +996,11 @@ function formatCriteriaSection(
   return body ? `### Criteria\n${body}` : null;
 }
 
-/**
- * Renders award decision data (decision date, submissions count, winning
- * vendors with price/rank). Returns null on tender-type publications that have
- * not yet reached the award stage — i.e. when `details.decision` is absent.
- */
-function formatAwardDecisionSection(
-  details: PublicationDetails,
-  lang: Language
-): string | null {
-  const decision = details.decision;
-  if (!decision) return null;
+type AwardDecision = NonNullable<PublicationDetails["decision"]>;
 
-  const vendors = decision.vendors ?? [];
-  const more = toFields(decision);
-  const extra = formatFields(
-    more,
-    {
-      totalPriceRange: "Price range",
-      totalPriceSelectionNote: "Price note",
-      awardDecisionJustification: "Justification",
-      awardDecisionNote: "Note",
-      awardDecisionJuryDescription: "Jury",
-      remediesNotice: "Remedies notice",
-    },
-    lang
-  );
-  const hasAny =
-    decision.awardDecisionDate ||
-    decision.numberOfSubmissions != null ||
-    decision.totalPriceSelection ||
-    extra ||
-    vendors.length > 0;
-  if (!hasAny) return null;
-
-  let out = `### Award Decision\n`;
+/** When the award was decided, how many offers came in and what the price covers. */
+function formatAwardFacts(decision: AwardDecision, lang: Language): string {
+  let out = "";
   if (decision.awardDecisionDate) {
     out += `- **Decision Date:** ${decision.awardDecisionDate}\n`;
   }
@@ -1009,24 +1010,75 @@ function formatAwardDecisionSection(
   if (decision.totalPriceSelection) {
     out += `- **Total Price Basis:** ${decision.totalPriceSelection}\n`;
   }
-  out += extra;
-  if (vendors.length > 0) {
-    out += `\n**Awardees:**\n`;
-    for (const v of vendors) {
-      const name = singleLine(v.vendorName || "(unnamed)");
-      let line = name;
-      if (v.price?.price != null) {
-        const currency = (v.price.currency || "CHF").toUpperCase();
-        line += ` — ${v.price.price} ${currency}`;
-        if (v.price.vatType) line += ` (${v.price.vatType})`;
-      }
-      if (v.rank != null) line += ` — rank ${v.rank}`;
-      const note = v.note ? getTranslation(v.note, lang) : "";
-      if (note) line += ` — ${escapeInlineCode(note)}`;
-      out += listItem(line);
+  return (
+    out +
+    formatFields(
+      toFields(decision),
+      { totalPriceRange: "Price range", totalPriceSelectionNote: "Price note" },
+      lang
+    )
+  );
+}
+
+/** Who won, one line each with the price, the rank and the note. */
+function formatAwardees(decision: AwardDecision, lang: Language): string {
+  const vendors = decision.vendors ?? [];
+  if (vendors.length === 0) return "";
+
+  let out = `\n**Awardees:**\n`;
+  for (const v of vendors) {
+    const name = singleLine(v.vendorName || "(unnamed)");
+    let line = name;
+    if (v.price?.price != null) {
+      const currency = (v.price.currency || "CHF").toUpperCase();
+      line += ` — ${v.price.price} ${currency}`;
+      if (v.price.vatType) line += ` (${v.price.vatType})`;
     }
+    if (v.rank != null) line += ` — rank ${v.rank}`;
+    const note = v.note ? getTranslation(v.note, lang) : "";
+    if (note) line += ` — ${escapeInlineCode(note)}`;
+    out += listItem(line);
   }
   return out;
+}
+
+/**
+ * The result of an award without its justification and legal texts, or an empty
+ * string when the publication holds no award decision.
+ */
+export function formatAward(details: PublicationDetails, lang: Language): string {
+  const { decision } = details;
+  return decision
+    ? formatAwardFacts(decision, lang) + formatAwardees(decision, lang)
+    : "";
+}
+
+/**
+ * Renders award decision data (decision date, submissions count, winning
+ * vendors with price/rank). Returns null on tender-type publications that have
+ * not yet reached the award stage — i.e. when `details.decision` is absent.
+ */
+function formatAwardDecisionSection(
+  details: PublicationDetails,
+  lang: Language
+): string | null {
+  const { decision } = details;
+  if (!decision) return null;
+
+  const body =
+    formatAwardFacts(decision, lang) +
+    formatFields(
+      toFields(decision),
+      {
+        awardDecisionJustification: "Justification",
+        awardDecisionNote: "Note",
+        awardDecisionJuryDescription: "Jury",
+        remediesNotice: "Remedies notice",
+      },
+      lang
+    ) +
+    formatAwardees(decision, lang);
+  return body ? `### Award Decision\n${body}` : null;
 }
 
 /**

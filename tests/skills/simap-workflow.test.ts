@@ -42,7 +42,7 @@ describe("simap-workflow skill", () => {
     });
 
     it("does not recommend the correction filter, which simap rejects", () => {
-      expect(body).toContain('`pubTypes: ["tender"]`');
+      expect(body).toContain("`openOnly: true`");
       expect(body).not.toContain('"correction"');
     });
 

@@ -570,4 +570,157 @@ describe("search_tenders handler", () => {
     expect(text).toContain("Invalid pagination token format");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  describe("openOnly", () => {
+    const id = (n: number) => `14ae742d-ab60-4553-9b1e-${String(n).padStart(12, "0")}`;
+
+    /** Answers the search with one project per deadline, and each one's details. */
+    function answer(
+      details: (Record<string, unknown> | number)[],
+      pagination: Record<string, unknown> = {}
+    ) {
+      fetchMock.mockImplementation(async (url) => {
+        if (url.includes("/project-search")) {
+          const projects = details.map((_, n) =>
+            project({ publicationId: id(n), title: { en: `Call ${n}` } })
+          );
+          return jsonResponse({ projects, pagination });
+        }
+        const found = details[Number(url.slice(-12))];
+        return typeof found === "number"
+          ? jsonResponse({}, found)
+          : jsonResponse({ dates: found });
+      });
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T12:00:00+01:00") });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("keeps the calls that are still open, each with its deadline", async () => {
+      answer([
+        { offerDeadline: "2027-02-08T11:00:00+01:00" },
+        { offerDeadline: "2026-12-22T11:59:00+01:00" },
+        { offerDeadline: "2026-12-22T16:00:00+01:00" },
+        { offerDeadline: "2026-12-01T16:00:00+01:00" },
+      ]);
+
+      const { text, isError } = await callTool(client, "search_tenders", {
+        openOnly: true,
+      });
+
+      expect(isError).toBe(false);
+      expect(text).toContain(
+        "**2 result(s)**\n\n*Left out of this page: 2 whose deadline has passed.*\n\n"
+      );
+      expect(text.match(/^## .*$/gm)).toEqual(["## Call 0", "## Call 2"]);
+      expect(text).toContain(
+        "\n### Deadline\n" +
+          "- **Submission Deadline:** 2027-02-08T11:00:00+01:00\n" +
+          "- **Time left (calculated by simap-mcp, Swiss time):** 48 days left\n"
+      );
+      expect(text).toContain("Swiss time):** today\n");
+      expect(text.endsWith(`\n\n> ${OFFICIAL_NOTICE.en}\n`)).toBe(true);
+    });
+
+    it("names the deadline to apply when offers come later", async () => {
+      answer([
+        {
+          offerDeadline: "2027-01-28T17:00:00+01:00",
+          offerSubmission: { dateTime: "2027-06-18T12:00:00+02:00", ignoreTime: false },
+        },
+      ]);
+
+      const { text } = await callTool(client, "search_tenders", { openOnly: true });
+
+      expect(text).toContain("- **Application Deadline:** 2027-01-28T17:00:00+01:00\n");
+    });
+
+    it("keeps a call whose deadline cannot be checked, and says so", async () => {
+      answer([{ offerDeadline: null }, 404, { offerDeadline: "soon" }]);
+
+      const { text } = await callTool(client, "search_tenders", { openOnly: true });
+
+      expect(text).toContain("**3 result(s)**");
+      expect(
+        text.match(/\*Not checked: the publication gives no deadline/g)
+      ).toHaveLength(2);
+      expect(text.match(/\*Not checked: the details .* could not be read/g)).toHaveLength(
+        1
+      );
+      expect(text).not.toContain("Left out");
+    });
+
+    it("gives the next page even when no call of this one is open", async () => {
+      answer([{ offerDeadline: "2026-01-01" }], {
+        lastItem: "20260204|24568",
+        itemsPerPage: 1,
+      });
+
+      const { text, isError } = await callTool(client, "search_tenders", {
+        openOnly: true,
+      });
+
+      expect(isError).toBe(false);
+      expect(text).toMatch(/^No open calls on this page\./);
+      expect(text).toContain("*Left out of this page: 1 whose deadline has passed.*");
+      expect(text).toContain('Use lastItem: "20260204|24568"');
+    });
+
+    it("searches the types that can be answered, or those given among them", async () => {
+      answer([]);
+      const types = () =>
+        new URL(requestedUrls(fetchMock).at(-1)!).searchParams.getAll("newestPubTypes");
+
+      await callTool(client, "search_tenders", { openOnly: true });
+      expect(types()).toEqual([
+        "tender",
+        "competition",
+        "study_contract",
+        "request_for_information",
+      ]);
+
+      await callTool(client, "search_tenders", {
+        openOnly: true,
+        pubTypes: ["competition"],
+      });
+      expect(types()).toEqual(["competition"]);
+    });
+
+    it("rejects a type that cannot be answered without calling simap", async () => {
+      const { text, isError } = await callTool(client, "search_tenders", {
+        openOnly: true,
+        pubTypes: ["tender", "award_tender"],
+      });
+
+      expect(isError).toBe(true);
+      expect(text).toContain("and award_tender cannot");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("returns an error when no deadline can be read", async () => {
+      answer([403, 403]);
+
+      const { text, isError } = await callTool(client, "search_tenders", {
+        openOnly: true,
+      });
+
+      expect(isError).toBe(true);
+      expect(text).toContain("HTTP 403");
+    });
+
+    it("reads no publication when it is off", async () => {
+      answer([{ offerDeadline: "2026-01-01" }]);
+
+      const { text } = await callTool(client, "search_tenders", { openOnly: false });
+
+      expect(text).toContain("**1 result(s)**");
+      expect(text).not.toContain("### Deadline");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
 });
