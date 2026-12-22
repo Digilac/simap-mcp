@@ -13,6 +13,7 @@ import { formatProject, formatHeader, formatOpenDeadline } from "../utils/format
 import { toolErrorResult, toToolErrorResult } from "../utils/errors.js";
 import { withOfficialNotice } from "../utils/official-notice.js";
 import { registerTool } from "../utils/register-tool.js";
+import { formatDomains } from "./domains.js";
 import { readPublications } from "./publication-reads.js";
 import { searchFilterFields, swappedDatesMessage } from "./search-filters.js";
 import { buildTenderSearchQuery } from "./search-tenders-params.js";
@@ -132,6 +133,7 @@ async function handler(params: SearchTendersInput) {
 
     const result =
       formatHeader("simap Search Results", entries.length) +
+      formatDomains(params.domains) +
       leftOut +
       entries.map((entry) => `${entry}\n---\n\n`).join("") +
       nextPage;
@@ -155,7 +157,7 @@ export function registerSearchTenders(server: FastMCP): void {
       name: "search_tenders",
       title: "Search Tenders",
       description:
-        "Search public tenders on simap.ch with filters by date, canton, CPV codes, and other criteria",
+        "Search public tenders on simap.ch with filters by date, canton, line of business, CPV codes, and other criteria",
       input: searchTendersInputSchema,
     },
     handler

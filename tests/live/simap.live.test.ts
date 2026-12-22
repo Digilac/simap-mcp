@@ -14,6 +14,10 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Client } from "@prefecthq/fastmcp-ts/client";
 import { createServer } from "../../src/server.js";
+import { simap } from "../../src/api/client.js";
+import { ENDPOINTS } from "../../src/api/endpoints.js";
+import { DOMAIN_IDS, domainCodes } from "../../src/tools/domains.js";
+import { CodeTreeResponseSchema } from "../../src/types/schemas.js";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
 
@@ -70,6 +74,31 @@ describe.each(["cpv", "bkp", "npk", "oag"])("%s codes", (key) => {
   });
 });
 
+describe("domains", () => {
+  type Codes = ReturnType<typeof CodeTreeResponseSchema.parse>["codes"];
+  const flatten = (codes: Codes): string[] =>
+    codes.flatMap(({ code, codes: children }) => [code, ...flatten(children ?? [])]);
+
+  // simap ignores a code that does not exist: a domain would lose it unnoticed.
+  it.each([
+    ["CPV", ENDPOINTS.CPV_SEARCH, domainCodes(DOMAIN_IDS).cpvCodes],
+    ["BKP", ENDPOINTS.BKP_SEARCH, domainCodes(DOMAIN_IDS).bkpCodes],
+  ])("every %s code exists", async (_, endpoint, codes) => {
+    // A search for a first digit returns every code that starts with it.
+    const digits = [...new Set(codes.map((code) => code[0]))];
+    const found = await Promise.all(
+      digits.map((query) =>
+        simap.get(endpoint, {
+          params: { query, language: "de" },
+          schema: CodeTreeResponseSchema,
+        })
+      )
+    );
+    const official = new Set(found.flatMap((answer) => flatten(answer.codes)));
+    expect(codes.filter((code) => !official.has(code))).toEqual([]);
+  });
+});
+
 describe("tenders", () => {
   let projectId: string | undefined;
   let awards: { projectId: string; publicationId: string }[] = [];
@@ -97,18 +126,19 @@ describe("tenders", () => {
     expect(awards[0]?.publicationId, "no award in the last 14 days").toMatch(UUID);
   });
 
-  it("search_tenders, open calls only", async () => {
-    const text = await call("search_tenders", { openOnly: true });
+  it("search_tenders, open calls of two domains", async () => {
+    const domains = ["it", "medical_supplies"];
+    const text = await call("search_tenders", { openOnly: true, domains });
     // Left out if simap renames the deadline or changes how it writes dates.
     expect(text).toMatch(/^- \*\*(Submission|Application) Deadline:\*\* \d{4}-/m);
     expect(text).toMatch(/\*\*Time left .*:\*\* (today|\d+ days? left)$/m);
   });
 
   it("search_awards", async () => {
-    const text = await call("search_awards", { limit: 5 });
+    const text = await call("search_awards", { limit: 3 });
     expect(text).toMatch(/^- \*\*Decision Date:\*\* \d{4}-/m);
     expect(text).toMatch(/^- \*\*Number of Submissions:\*\* \d+$/m);
-    // One award in five with a price is enough: the law lets a buyer keep it back.
+    // One award in three with a price is enough: the law lets a buyer keep it back.
     expect(text).toMatch(/^\*\*Awardees:\*\*\n(- .*\n)*?- .+ — [\d.]+ [A-Z]{3}/m);
   });
 

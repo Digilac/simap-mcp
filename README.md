@@ -75,20 +75,21 @@ npm run build
 
 ## Tools
 
-| Tool                                                                              | What it does                                                                                |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| **Tenders**                                                                       |                                                                                             |
-| `search_tenders`                                                                  | Search by text, date, canton, contract type, procedure, code or buyer; keep only open calls |
-| `search_awards`                                                                   | Search awards with their winner, price and number of offers                                 |
-| `get_tender_details`                                                              | Read a tender: scope, lots, criteria, deadlines, how to submit                              |
-| `get_publication_history`                                                         | List a tender's earlier publications, such as corrections and awards                        |
-| **Buyers and places**                                                             |                                                                                             |
-| `list_institutions`                                                               | List public institutions (Confederation, cantons, municipalities)                           |
-| `search_proc_offices`                                                             | Search procurement offices                                                                  |
-| `list_cantons`                                                                    | List the cantons and their codes                                                            |
-| **Classification codes**                                                          |                                                                                             |
-| `search_cpv_codes`, `search_bkp_codes`,<br>`search_npk_codes`, `search_oag_codes` | Find a code by keyword or number                                                            |
-| `browse_cpv_tree`, `browse_bkp_tree`,<br>`browse_npk_tree`, `browse_oag_tree`     | Walk through a code hierarchy                                                               |
+| Tool                                                                              | What it does                                                                                                  |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Tenders**                                                                       |                                                                                                               |
+| `search_tenders`                                                                  | Search by text, date, canton, contract type, procedure, line of business, code or buyer; keep only open calls |
+| `search_awards`                                                                   | Search awards with their winner, price and number of offers                                                   |
+| `list_domains`                                                                    | List the lines of business you can search by, such as HVAC, IT or cleaning                                    |
+| `get_tender_details`                                                              | Read a tender: scope, lots, criteria, deadlines, how to submit                                                |
+| `get_publication_history`                                                         | List a tender's earlier publications, such as corrections and awards                                          |
+| **Buyers and places**                                                             |                                                                                                               |
+| `list_institutions`                                                               | List public institutions (Confederation, cantons, municipalities)                                             |
+| `search_proc_offices`                                                             | Search procurement offices                                                                                    |
+| `list_cantons`                                                                    | List the cantons and their codes                                                                              |
+| **Classification codes**                                                          |                                                                                                               |
+| `search_cpv_codes`, `search_bkp_codes`,<br>`search_npk_codes`, `search_oag_codes` | Find a code by keyword or number                                                                              |
+| `browse_cpv_tree`, `browse_bkp_tree`,<br>`browse_npk_tree`, `browse_oag_tree`     | Walk through a code hierarchy                                                                                 |
 
 CPV codes cover every kind of contract; BKP, NPK and OAG are Swiss construction classifications. The [tools reference](./docs/tools.md) lists every parameter.
 

@@ -1,6 +1,6 @@
 # Tools reference
 
-The 15 tools, the prompt and the Skill that simap-mcp exposes, with every parameter. All tools are read-only.
+The 16 tools, the prompt and the Skill that simap-mcp exposes, with every parameter. All tools are read-only.
 
 - A tool rejects a parameter it does not know and names it.
 - Answers that show publications (`search_tenders`, `search_awards`, `get_tender_details`, `get_publication_history`) end with the notice that [simap's API terms](https://www.simap.ch/en/about/legal) require: this is not an official publication, simap.ch is authoritative.
@@ -22,6 +22,7 @@ Search public tenders. All parameters are optional. With no filter at all, it re
 | `processTypes`          | array   | [Process types](#process-types)                  |
 | `pubTypes`              | array   | [Publication types](#publication-types)          |
 | `openOnly`              | boolean | [Only calls still open](#open-calls-only)        |
+| `domains`               | array   | [Lines of business](#domains)                    |
 | `cpvCodes`              | array   | CPV codes (8 digits, e.g., `72000000`)           |
 | `bkpCodes`              | array   | BKP construction codes (e.g., `211`)             |
 | `issuedByOrganizations` | array   | UUIDs of issuing organizations                   |
@@ -89,11 +90,19 @@ A corrected call for tenders keeps its own type: there is no `correction` type.
 AG, AI, AR, BE, BL, BS, FR, GE, GL, GR, JU, LU, NE, NW, OW, SG, SH, SO, SZ, TG, TI, UR, VD, VS, ZG, ZH
 ```
 
+#### Domains
+
+A domain is a line of business: `hvac`, `it`, `cleaning`, `architecture` and others. [`list_domains`](#list_domains) lists them all. simap has no such filter, so the server sends the CPV and BKP codes that buyers use for that line of business, and a list of results names them.
+
+- A tender needs one of the codes, not all of them. Several domains add up, and so do `cpvCodes` and `bkpCodes` given with them: each one widens the search.
+- The other filters (canton, date, project type, text) still narrow it.
+- Buyers choose the codes. A tender filed under the wrong code can be missing, or appear in a domain it does not belong to.
+
 ### `search_awards`
 
 Search contract awards, newest first, with the winner, the price, the number of offers and the decision date of each one. All parameters are optional. With no filter at all, it returns the latest awards.
 
-It takes the same filters as `search_tenders` (`search`, `publicationFrom`, `publicationUntil`, `projectSubTypes`, `cantons`, `processTypes`, `cpvCodes`, `bkpCodes`, `issuedByOrganizations`, `lastItem`, `lang`), and:
+It takes the same filters as `search_tenders` (`search`, `publicationFrom`, `publicationUntil`, `projectSubTypes`, `cantons`, `processTypes`, `domains`, `cpvCodes`, `bkpCodes`, `issuedByOrganizations`, `lastItem`, `lang`), and:
 
 | Parameter | Type    | Description                                                |
 | --------- | ------- | ---------------------------------------------------------- |
@@ -106,6 +115,14 @@ It takes the same filters as `search_tenders` (`search`, `publicationFrom`, `pub
 - In a competition or a study contract, the list can hold every ranked participant, and the amounts can be prizes or compensation.
 - An award whose details cannot be read is still listed, and says so.
 - simap filters on the latest publication of a project: an award followed by another type of publication, such as the abandonment of another lot, is not found.
+
+### `list_domains`
+
+List the [domains](#domains) that `search_tenders` and `search_awards` accept: what each one covers, in the language asked for, and its CPV and BKP codes. The list is part of the server and makes no request.
+
+| Parameter | Type   | Description                                              |
+| --------- | ------ | -------------------------------------------------------- |
+| `lang`    | string | Display language: `de`, `fr`, `it`, `en` (default: `en`) |
 
 ### `get_tender_details`
 

@@ -20,6 +20,7 @@ import {
 import { withOfficialNotice } from "../utils/official-notice.js";
 import { registerTool } from "../utils/register-tool.js";
 import { getTranslation } from "../utils/translation.js";
+import { formatDomains } from "./domains.js";
 import { readPublications } from "./publication-reads.js";
 import { searchFilterFields, swappedDatesMessage } from "./search-filters.js";
 import { buildTenderSearchQuery } from "./search-tenders-params.js";
@@ -183,7 +184,8 @@ async function handler(params: SearchAwardsInput) {
       startedAt
     );
 
-    let result = formatHeader("simap Awards", selected.length);
+    let result =
+      formatHeader("simap Awards", selected.length) + formatDomains(params.domains);
     let index = 0;
     for (const entry of selected) {
       result += formatProject(entry.project, lang);
@@ -234,7 +236,7 @@ export function registerSearchAwards(server: FastMCP): void {
       name: "search_awards",
       title: "Search Awards",
       description:
-        "Search contract awards on simap.ch, newest first, with the winner, the price and the number of offers of each one. Filters by date, canton, buyer, CPV codes, and other criteria. The search text covers the tender, not the winner's name",
+        "Search contract awards on simap.ch, newest first, with the winner, the price and the number of offers of each one. Filters by date, canton, buyer, line of business, CPV codes, and other criteria. The search text covers the tender, not the winner's name",
       input: searchAwardsInputSchema,
     },
     handler
