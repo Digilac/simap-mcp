@@ -35,12 +35,14 @@ const AWARD_FILTER = [
 /** What simap calls these publications in its answers. */
 const AWARD_TYPES = ["award", "direct_award"];
 
+/** Lots shown per project: one can have dozens, each with its own award. */
+const MAX_LOTS = 10;
+
 /**
- * Each award takes one request, and the server sends at most 60 per minute. A
- * project with lots has one award per lot, sometimes dozens.
+ * Each award takes one request. With the search itself, two full calls fit in
+ * the 60 requests per minute that the server allows itself.
  */
-const MAX_LOT_AWARDS = 10;
-const MAX_AWARDS = 30;
+const MAX_AWARDS = 29;
 
 /**
  * Schema for search_awards parameters.
@@ -63,6 +65,7 @@ export type SearchAwardsInput = z.infer<typeof searchAwardsInputSchema>;
 type Lot = NonNullable<ProjectSearchEntry["lots"]>[number];
 
 interface Award {
+  /** Empty when simap gives none for a lot: the award then shows as unreadable. */
   publicationId: string;
   /** Empty for a project without lots. */
   lots: Lot[];
@@ -71,37 +74,42 @@ interface Award {
 interface ProjectAwards {
   project: ProjectSearchEntry;
   awards: Award[];
-  /** Awarded lots left out: published before the start date, or one too many. */
+  /** Awarded lots left out: published before the start date, or over the limit. */
   olderLots: number;
   extraLots: number;
 }
 
-/** The awards of a project: one, or one per awarded lot, newest first. */
+/** The awards of a project: one, or those of its awarded lots, newest first. */
 function selectAwards(
   project: ProjectSearchEntry,
   publicationFrom: string | undefined
 ): ProjectAwards {
-  const awarded = (project.lots ?? []).filter(
-    (lot) => lot.publicationId && AWARD_TYPES.includes(lot.pubType ?? "")
+  const awarded = (project.lots ?? []).filter((lot) =>
+    AWARD_TYPES.includes(lot.pubType ?? "")
   );
+  // A lot without a date is kept: nothing says that it is an older one.
   const inPeriod = awarded
-    .filter((lot) => !publicationFrom || (lot.publicationDate ?? "") >= publicationFrom)
+    .filter(
+      ({ publicationDate }) =>
+        !publicationFrom || !publicationDate || publicationDate >= publicationFrom
+    )
     .sort((a, b) => (b.publicationDate ?? "").localeCompare(a.publicationDate ?? ""));
 
+  // One publication can award several lots: it is read once.
   const lotsById = new Map<string, Lot[]>();
-  for (const lot of inPeriod) {
-    const id = lot.publicationId as string;
+  for (const lot of inPeriod.slice(0, MAX_LOTS)) {
+    const id = lot.publicationId ?? "";
     lotsById.set(id, [...(lotsById.get(id) ?? []), lot]);
   }
-  const all = [...lotsById].map(([publicationId, lots]) => ({ publicationId, lots }));
-  if (all.length === 0) {
-    all.push({ publicationId: project.publicationId, lots: [] });
+  const awards = [...lotsById].map(([publicationId, lots]) => ({ publicationId, lots }));
+  if (awards.length === 0) {
+    awards.push({ publicationId: project.publicationId, lots: [] });
   }
   return {
     project,
-    awards: all.slice(0, MAX_LOT_AWARDS),
+    awards,
     olderLots: awarded.length - inPeriod.length,
-    extraLots: all.slice(MAX_LOT_AWARDS).flatMap(({ lots }) => lots).length,
+    extraLots: Math.max(0, inPeriod.length - MAX_LOTS),
   };
 }
 
@@ -134,7 +142,7 @@ function formatAwardHeading(lots: Lot[], lang: Language): string {
 function formatLeftOut({ olderLots, extraLots }: ProjectAwards, from?: string): string {
   const parts = [
     olderLots > 0 && `${olderLots} published before ${from}`,
-    extraLots > 0 && `${extraLots} beyond the ${MAX_LOT_AWARDS} shown per project`,
+    extraLots > 0 && `${extraLots} beyond the ${MAX_LOTS} shown per project`,
   ].filter(Boolean);
   if (parts.length === 0) return "";
   return `\n*Awarded lots not shown: ${parts.join(", ")}. get_tender_details lists them with their Publication ID.*\n`;
@@ -180,7 +188,7 @@ async function handler(params: SearchAwardsInput) {
         const award = details[index++];
         result += formatAwardHeading(lots, lang);
         if (lots.length > 0) {
-          result += `- **Publication ID:** ${publicationId}\n`;
+          if (publicationId) result += `- **Publication ID:** ${publicationId}\n`;
           if (lots[0].publicationDate) {
             result += `- **Publication Date:** ${lots[0].publicationDate}\n`;
           }

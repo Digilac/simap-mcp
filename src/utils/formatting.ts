@@ -8,7 +8,7 @@ import type {
   ProjectHeader,
   PublicationDetails,
 } from "../types/api.js";
-import { timeLeft, zurichDateTime } from "./dates.js";
+import { timeLeft, zurichDate, zurichDateTime } from "./dates.js";
 import { getTranslation } from "./translation.js";
 
 const SIMAP_BASE_URL = "https://www.simap.ch";
@@ -731,14 +731,22 @@ export function formatOpenDeadline(
   if (!result) {
     return `${heading}*Not checked: the publication gives no deadline that can be read.*\n`;
   }
-  if (result.left === "passed") return null;
+  // simap has no way to say "that day" without a time: midnight can be exact,
+  // or a day the buyer entered alone. Until that day is over, the call is kept.
+  const midnightToday =
+    zurichDateTime(new Date(deadline as string)) === `${zurichDate(now)} 00:00`;
+  if (result.left === "passed" && !midnightToday) return null;
+  const left =
+    result.left === "passed"
+      ? "passed at 00:00 today, unless the buyer means the whole day"
+      : result.left;
 
   const label = offerDeadlineLabel(
     formatDate(toFields(details.dates).offerSubmission, lang)
   );
   return (
     `${heading}- **${label}:** ${deadline}\n` +
-    `- **Time left (calculated by simap-mcp, Swiss time):** ${result.left}\n`
+    `- **Time left (calculated by simap-mcp, Swiss time):** ${left}\n`
   );
 }
 

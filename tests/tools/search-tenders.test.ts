@@ -702,15 +702,31 @@ describe("search_tenders handler", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it("returns an error when no deadline can be read", async () => {
-      answer([403, 403]);
+    it("keeps the page and its token when no deadline can be read", async () => {
+      answer([404], { lastItem: "20260204|24568", itemsPerPage: 1 });
 
       const { text, isError } = await callTool(client, "search_tenders", {
         openOnly: true,
       });
 
-      expect(isError).toBe(true);
-      expect(text).toContain("HTTP 403");
+      expect(isError).toBe(false);
+      expect(text).toContain("## Call 0\n");
+      expect(text).toContain("*Not checked: the details of this publication");
+      expect(text).toContain('Use lastItem: "20260204|24568"');
+    });
+
+    it("keeps a deadline set at midnight until that day is over", async () => {
+      answer([
+        { offerDeadline: "2026-12-22T00:00:00+01:00" },
+        { offerDeadline: "2026-12-21T00:00:00+01:00" },
+      ]);
+
+      const { text } = await callTool(client, "search_tenders", { openOnly: true });
+
+      expect(text.match(/^## .*$/gm)).toEqual(["## Call 0"]);
+      expect(text).toContain(
+        "Swiss time):** passed at 00:00 today, unless the buyer means the whole day\n"
+      );
     });
 
     it("reads no publication when it is off", async () => {

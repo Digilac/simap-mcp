@@ -35,7 +35,7 @@ Search public tenders. All parameters are optional. With no filter at all, it re
 - simap cannot filter on deadlines, so the server reads every publication of the page: one request each. A page can keep few results, or none; the next `lastItem` is given all the same.
 - It searches the types `tender`, `competition`, `study_contract` and `request_for_information`. `pubTypes` can narrow them, not add others.
 - Without other filters, it covers every date, not only today.
-- A call whose deadline cannot be read is kept and marked "Not checked".
+- A call whose deadline cannot be read is kept and marked "Not checked". One set at 00:00 is kept until the end of that day, with a note, because the buyer may mean the whole day.
 - simap filters on the latest publication of a project. When a lot has been awarded or abandoned since, the project no longer counts as a call, even if other lots are still open.
 
 #### Project types
@@ -99,10 +99,12 @@ It takes the same filters as `search_tenders` (`search`, `publicationFrom`, `pub
 | --------- | ------- | ---------------------------------------------------------- |
 | `limit`   | integer | Maximum number of projects to return, 1–20 (default: `10`) |
 
-- The server reads awards one by one, up to 30 per call. When it stops early, `lastItem` goes on from the last project shown.
+- The server reads awards one by one, up to 29 per call. When it stops early, `lastItem` goes on from the last project shown.
 - A project with lots has one award per lot. Up to 10 are shown, newest first; lots awarded before `publicationFrom` are left out. The output says how many are missing.
 - `search` looks at the tender, not at the name of the winner.
 - A price is shown as published. It can be missing (the law lets a buyer keep it back), be a range, or be a unit price that the note explains.
+- In a competition or a study contract, the list can hold every ranked participant, and the amounts can be prizes or compensation.
+- An award whose details cannot be read is still listed, and says so.
 - simap filters on the latest publication of a project: an award followed by another type of publication, such as the abandonment of another lot, is not found.
 
 ### `get_tender_details`

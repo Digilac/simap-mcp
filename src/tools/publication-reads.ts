@@ -37,15 +37,14 @@ async function readPublication(ref: PublicationRef): Promise<PublicationDetails>
 
 /**
  * Returns the details of each publication, in the order given. One that cannot
- * be read is logged and comes back undefined, so that it does not hide the
- * others. When none can be read, throws the first error.
+ * be read is logged and comes back undefined: the search result it belongs to,
+ * and the token of the next page, are still worth showing.
  */
 export async function readPublications(
   refs: PublicationRef[],
   toolName: string
 ): Promise<(PublicationDetails | undefined)[]> {
   const results: (PublicationDetails | undefined)[] = refs.map(() => undefined);
-  const errors: unknown[] = [];
   let next = 0;
 
   async function readNext(): Promise<void> {
@@ -55,12 +54,10 @@ export async function readPublications(
         results[index] = await readPublication(refs[index]);
       } catch (error) {
         console.error(`${toolName}: could not read a publication:`, error);
-        errors.push(error);
       }
     }
   }
 
   await Promise.all(Array.from({ length: CONCURRENT_READS }, readNext));
-  if (refs.length > 0 && errors.length === refs.length) throw errors[0];
   return results;
 }

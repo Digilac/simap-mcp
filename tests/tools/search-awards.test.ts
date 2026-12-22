@@ -260,6 +260,39 @@ describe("search_awards handler", () => {
     expect(text).toContain("*Awarded lots not shown: 2 beyond the 10 shown per project.");
   });
 
+  it("counts lots, not publications, when several lots share one", async () => {
+    const shared = { publicationId: uuid(2001) };
+    answer([project(1, { lots: range(11).map((n) => lot(n, shared)) })]);
+
+    const { text } = await callTool(client, "search_awards");
+
+    expect(readIds()).toEqual([uuid(2001)]);
+    expect(text).toContain("; Lot 10: Los 10\n");
+    expect(text).toContain("*Awarded lots not shown: 1 beyond the 10 shown per project.");
+  });
+
+  it("shows an awarded lot that comes without a date or a publication ID", async () => {
+    answer([
+      project(1, {
+        lots: [
+          lot(1),
+          lot(2, { publicationDate: null }),
+          lot(3, { publicationId: null }),
+        ],
+      }),
+    ]);
+
+    const { text } = await callTool(client, "search_awards", {
+      publicationFrom: "2026-12-01",
+    });
+
+    expect(readIds()).toEqual([uuid(2001), uuid(2002)]);
+    expect(text).toMatch(
+      /### Award — Lot 3: Los 3\n- \*\*Publication Date:\*\* 2026-12-04\n\*The details/
+    );
+    expect(text).not.toContain("not shown");
+  });
+
   it("goes on after the last project shown when `limit` cuts a page", async () => {
     answer(range(20).map((n) => project(n)));
 
@@ -282,15 +315,15 @@ describe("search_awards handler", () => {
     expect(last.text).not.toContain("more results");
   });
 
-  it("stops at 30 awards, between two projects", async () => {
-    const lots = range(10).map((n) => lot(n));
-    answer(range(5).map((n) => project(n, { lots })));
+  it("reads at most 29 awards, and stops between two projects", async () => {
+    const lots = range(7).map((n) => lot(n));
+    answer(range(6).map((n) => project(n, { lots })));
 
     const { text } = await callTool(client, "search_awards");
 
-    expect(readIds()).toHaveLength(30);
-    expect(text).toContain("**3 result(s)**");
-    expect(text).toContain('Use lastItem: "20261204|24003"');
+    expect(readIds()).toHaveLength(28);
+    expect(text).toContain("**4 result(s)**");
+    expect(text).toContain('Use lastItem: "20261204|24004"');
   });
 
   it("sends at most 5 requests at once", async () => {
@@ -347,15 +380,27 @@ describe("search_awards handler", () => {
     expect(text).toContain("### Award\n*This publication gives no award decision.*\n");
   });
 
-  it("returns an error when no award can be read", async () => {
-    answer([project(1), project(2)], () => jsonResponse({}, 403));
+  it("keeps the results and the next page when no award can be read", async () => {
+    answer(
+      range(20).map((n) => project(n)),
+      () => jsonResponse({}, 404)
+    );
+
+    const { text, isError } = await callTool(client, "search_awards", { limit: 1 });
+
+    expect(isError).toBe(false);
+    expect(text).toContain("## Projekt 1\n");
+    expect(text).toContain("*The details of this award could not be read.");
+    expect(text).toContain('Use lastItem: "20261204|24001"');
+  });
+
+  it("returns a readable error when simap rejects the search", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}, 400));
 
     const { text, isError } = await callTool(client, "search_awards");
 
     expect(isError).toBe(true);
-    expect(text).toBe(
-      "simap rejected the request while searching awards (HTTP 403). Please check the input parameters."
-    );
+    expect(text).toContain("while searching awards (HTTP 400)");
   });
 
   it("says so when nothing matches, or when the last page was reached", async () => {
