@@ -52,7 +52,6 @@ export const CodeTreeResponseSchema = z.object({
 
 export const CantonSchema = z.object({
   id: z.string(),
-  nuts3: z.string(),
 });
 
 export const CantonsResponseSchema = z.object({
@@ -73,6 +72,9 @@ export const InstitutionsResponseSchema = z.object({
 
 // --- Project search schemas ---
 
+// A required field that no tool shows would only turn a change on simap's side
+// into a failing search, so such fields are not listed.
+
 export const OrderAddressSchema = z
   .object({
     city: z.union([z.string(), TranslationSchema]).nullish(),
@@ -86,11 +88,8 @@ export const OrderAddressSchema = z
   .passthrough();
 
 export const LotEntrySchema = z.object({
-  lotId: z.string(),
   lotNumber: z.number(),
   lotTitle: TranslationSchema.nullish(),
-  publicationId: z.string(),
-  publicationDate: z.string(),
   pubType: z.string().nullish(),
 });
 
@@ -98,15 +97,12 @@ export const ProjectSearchEntrySchema = z.object({
   id: z.string(),
   title: TranslationSchema,
   projectNumber: z.string(),
-  projectType: z.string(),
   projectSubType: z.string(),
   processType: z.string(),
-  lotsType: z.string(),
   publicationId: z.string(),
   publicationDate: z.string(),
   publicationNumber: z.string(),
   pubType: z.string(),
-  corrected: z.boolean(),
   procOfficeName: TranslationSchema,
   orderAddress: OrderAddressSchema.nullish(),
   lots: z.array(LotEntrySchema).nullish(),
@@ -295,7 +291,6 @@ export const PastPublicationEntrySchema = z.object({
   id: z.string(),
   publicationDate: z.string(),
   lotNumber: z.number().nullish(),
-  projectType: z.string(),
   projectSubType: z.string(),
   processType: z.string(),
   publicationNumber: z.string(),

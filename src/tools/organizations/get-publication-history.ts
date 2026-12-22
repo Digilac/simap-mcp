@@ -87,7 +87,7 @@ async function handler(params: GetPublicationHistoryInput) {
       result += `- **ID:** \`${pub.id}\`\n\n`;
     }
 
-    result += `*Use get_tender_details with the publication ID to see full details.*`;
+    result += `*To see full details, use get_tender_details with the projectId of this project and one of these IDs as publicationId.*`;
 
     return result;
   } catch (error) {

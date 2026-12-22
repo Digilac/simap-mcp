@@ -95,10 +95,7 @@ describe("list_cantons handler", () => {
   it("shows the code of a canton it has no name for", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
-        cantons: [
-          { id: "VD", nuts3: "CH011" },
-          { id: "XX", nuts3: "CH099" },
-        ],
+        cantons: [{ id: "VD", nuts3: "CH011" }, { id: "XX" }],
       })
     );
 
