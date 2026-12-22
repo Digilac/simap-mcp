@@ -97,6 +97,8 @@ describe("brief_buyer", () => {
 
     it.each([byName, byLink])("does not count losing participants as winners", (text) => {
       expect(text).toContain("only rank 1 won, unless a note says otherwise");
+      // Such a competition can award the contract itself, at its real price.
+      expect(text).toContain("With a Type that starts with `overall_performance`");
     });
 
     it.each([byName, byLink])("asks for the notice simap requires", (text) => {

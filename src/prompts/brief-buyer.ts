@@ -123,9 +123,9 @@ ${sections.join("\n\n")}
 - Keep facts apart from your own reading of them. Write "may" for an interpretation.
 - Count an award once: a buyer sometimes publishes the same contract twice, with the same winner, price and decision date. The lots of one project are separate awards.
 - Leave out of the price figures what is not the total price of one contract: unit or hourly prices, ranges, prizes, other currencies. Read the price note and the note of each company, which can say what an amount covers; an amount far too small for the contract may be a unit price too. Say how many you left out.
-- In a competition or a study (the "Type" of the project), the list can hold every ranked participant: only rank 1 won, unless a note says otherwise. The amounts are prizes or compensation, not prices.
+- In a competition or a study (the "Type" of the project), the list can hold every ranked participant. When it ranks several companies, only rank 1 won, unless a note says otherwise; a company listed alone won, whatever its rank. The amounts are usually prizes or compensation: leave them out of the price figures. With a Type that starts with \`overall_performance\`, the amount of the winner can be the price of the contract: judge from its size, the subject and the notes, and say when you are not sure.
 - Any other award can also name several companies. With the same amount, they may be partners in one contract: count the price once. With an amount each, it may be a framework contract, and the amounts ceilings: leave them out of the price figures and show them apart.
-- Never add up prices into a budget. Outside competitions and studies, "rank" does not mean that a company lost.
+- Never add up prices into a budget. For any other Type, "rank" does not mean that a company lost.
 - Direct awards usually give no number of offers. A direct award is a legal procedure with several possible reasons: report it, do not judge it.
 - An award whose details could not be read still counts as an award. Say how many there were.
 - simap does not hold every purchase: small contracts are often not published there. Say so.
