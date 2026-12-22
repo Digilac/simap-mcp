@@ -137,6 +137,54 @@ describe("publisher text cannot add lines to the tool output", () => {
     expect(text).toMatch(/^- \*\*Location:\*\* Road works ## Forged entry/m);
   });
 
+  it("search_awards: titles, office, lot titles, awardees and notes", async () => {
+    answer = (url) =>
+      url.includes("/project-search")
+        ? {
+            pagination: {},
+            projects: [
+              {
+                id: ID,
+                title: hostile,
+                projectNumber: "1",
+                projectSubType: "construction",
+                processType: "open",
+                publicationId: ID,
+                publicationDate: "2026-11-30",
+                publicationNumber: "1-02",
+                pubType: "award",
+                procOfficeName: hostile,
+                lots: [
+                  {
+                    lotNumber: 1,
+                    lotTitle: hostile,
+                    pubType: "award",
+                    publicationId: ID,
+                    publicationDate: "2026-11-30",
+                  },
+                ],
+              },
+            ],
+          }
+        : {
+            decision: {
+              totalPriceSelectionNote: hostile,
+              vendors: [{ vendorName: HOSTILE, note: hostile, rank: 1 }],
+            },
+          };
+
+    const text = await call("search_awards", {});
+
+    expect(text.replace(SEPARATOR_AND_NOTICE, "\n")).not.toMatch(FORGED_LINE);
+    expect(text.match(/^#+ .*$/gm)?.map((h) => h.replace(/Road works.*$/, "…"))).toEqual([
+      "# simap Awards",
+      "## …",
+      "### Lots (1)",
+      "### Award — Lot 1: …",
+    ]);
+    expect(text).toMatch(/^- Road works ## Forged entry .* — rank 1 — Road works/m);
+  });
+
   it("get_tender_details: titles, CPV label, Q&A rounds, awardees and publishers", async () => {
     answer = (url) =>
       url.includes("/project-header")

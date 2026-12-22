@@ -41,8 +41,14 @@ describe("simap-workflow skill", () => {
       expect(body).toContain("`publicationFrom`");
     });
 
+    it("keeps the date rule for paging to search_tenders", () => {
+      expect(body).toContain("If the first call was `search_tenders` with no filter");
+      expect(body).toContain("except `pubTypes` and `openOnly`");
+      expect(body).toContain("Used alone, it counts as a filter and covers every date");
+    });
+
     it("does not recommend the correction filter, which simap rejects", () => {
-      expect(body).toContain('`pubTypes: ["tender"]`');
+      expect(body).toContain("`openOnly: true`");
       expect(body).not.toContain('"correction"');
     });
 

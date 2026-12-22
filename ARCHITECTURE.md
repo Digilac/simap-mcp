@@ -9,7 +9,7 @@ Claude / AI Assistant (MCP Client)
         │ stdio (JSON-RPC)
         ▼
 simap-mcp Server (FastMCP)
-  ├── tools/               → 14 tools exposed to the client
+  ├── tools/               → 15 tools exposed to the client
   ├── prompts/             → 1 prompt template (analyze_tender)
   ├── skills/              → 1 Skill (simap-workflow, MCP Skills extension)
   ├── api/client.ts        → centralized HTTP client
@@ -39,6 +39,9 @@ src/
 │   ├── index.ts                  # registerTools() — registers all tools
 │   ├── search-tenders.ts         # search_tenders
 │   ├── search-tenders-params.ts  # SEARCH_TENDERS_PARAM_MAP + buildTenderSearchQuery()
+│   ├── search-awards.ts          # search_awards
+│   ├── search-filters.ts         # Input fields shared by search_tenders and search_awards
+│   ├── publication-reads.ts      # readPublications(): details of several search results
 │   ├── get-tender-details.ts     # get_tender_details
 │   │
 │   ├── codes/                    # Nomenclature tools
@@ -117,7 +120,7 @@ export function registerSearchTenders(server: FastMCP): void {
 
 Tools are grouped by domain (`codes/`, `organizations/`) with an `index.ts` that registers the group. The eight nomenclature tools (`search_*_codes` and `browse_*_tree` for CPV, BKP, NPK and OAG) share one implementation: `src/tools/codes/code-tool-factory.ts` holds the logic, and each tool file only passes its endpoint and wording to `defineSearchCodesTool()` or `defineBrowseTreeTool()` and re-exports the schema and `register*` function. Handlers return the Markdown text directly — FastMCP converts it into a text content block — or a `ToolResult` for error results (`toolErrorResult(text)` / `toToolErrorResult(error, ctx)`). Never `throw` from a handler to signal a user-facing error.
 
-`tests/server.test.ts` drives the real server through FastMCP's in-process `Client` and pins the 14 tool names, their titles and read-only annotations, the `required` lists, the validation-error shape, the prompt list, and the published Skill (over both a legacy and a modern 2026-07-28 connection).
+`tests/server.test.ts` drives the real server through FastMCP's in-process `Client` and pins the 15 tool names, their titles and read-only annotations, the `required` lists, the validation-error shape, the prompt list, and the published Skill (over both a legacy and a modern 2026-07-28 connection).
 
 ### Prompt Registration
 
@@ -198,26 +201,39 @@ The simap API uses different parameter names than the tool surface. The mapping 
 
 If no filter is provided, `publicationFrom` defaults to today's date so the API call does not return the full dataset.
 
+`search_awards` uses the same mapping, with `newestPubTypes` set to the award types.
+
+### Reading Several Publications
+
+simap's search says neither who won an award nor when a call closes. `search_awards` and `search_tenders` with `openOnly` therefore read the details of each result through `readPublications()` (`src/tools/publication-reads.ts`):
+
+- Five requests at most run at once. `search_awards` reads at most 29 publications per call, so that two full calls fit in the 60 requests per minute of the rate limiter; `openOnly` reads one page of results, 20 on simap.
+- Reading stops after 30 seconds, or 50 seconds into the call when the search itself had to wait for the rate limiter, because MCP clients commonly give up on a call after 60. What was not read in time is reported like a publication that cannot be read. Up to five requests already under way can still finish, unused.
+- The IDs come from simap's answer, so they must be UUIDs before they go into a URL path.
+- A publication that cannot be read is reported in its own entry. The call does not fail, even when none can be read: the search results and the token of the next page are still given.
+
+`search_awards` can stop in the middle of a simap page. simap reads `lastItem` as "after this date and project number", so the tool builds the token of the last project it shows.
+
 ### Debug Logging
 
 When `SIMAP_MCP_DEBUG=1` (or `true`), the HTTP client emits verbose stderr logs (full URL, response status, byte size, duration). Default is off — see [SECURITY.md](./SECURITY.md#debug-mode).
 
 ## API Endpoints
 
-| Endpoint                                                    | Used by                   |
-| ----------------------------------------------------------- | ------------------------- |
-| `/publications/v2/project/project-search`                   | `search_tenders`          |
-| `/publications/v2/project/{id}/project-header`              | `get_tender_details`      |
-| `/publications/v1/project/{id}/publication-details/{pubId}` | `get_tender_details`      |
-| `/publications/v1/publication/{id}/past-publications`       | `get_publication_history` |
-| `/codes/v1/cpv/search`                                      | `search_cpv_codes`        |
-| `/codes/v1/cpv`                                             | `browse_cpv_tree`         |
-| `/codes/v1/bkp/search`                                      | `search_bkp_codes`        |
-| `/codes/v1/bkp`                                             | `browse_bkp_tree`         |
-| `/codes/v1/npk/search`                                      | `search_npk_codes`        |
-| `/codes/v1/npk`                                             | `browse_npk_tree`         |
-| `/codes/v1/oag/search`                                      | `search_oag_codes`        |
-| `/codes/v1/oag`                                             | `browse_oag_tree`         |
-| `/cantons/v1`                                               | `list_cantons`            |
-| `/institutions/v1/institutions`                             | `list_institutions`       |
-| `/procoffices/v1/po/public`                                 | `search_proc_offices`     |
+| Endpoint                                                    | Used by                                                              |
+| ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| `/publications/v2/project/project-search`                   | `search_tenders`, `search_awards`                                    |
+| `/publications/v2/project/{id}/project-header`              | `get_tender_details`                                                 |
+| `/publications/v1/project/{id}/publication-details/{pubId}` | `get_tender_details`, `search_awards`, `search_tenders` (`openOnly`) |
+| `/publications/v1/publication/{id}/past-publications`       | `get_publication_history`                                            |
+| `/codes/v1/cpv/search`                                      | `search_cpv_codes`                                                   |
+| `/codes/v1/cpv`                                             | `browse_cpv_tree`                                                    |
+| `/codes/v1/bkp/search`                                      | `search_bkp_codes`                                                   |
+| `/codes/v1/bkp`                                             | `browse_bkp_tree`                                                    |
+| `/codes/v1/npk/search`                                      | `search_npk_codes`                                                   |
+| `/codes/v1/npk`                                             | `browse_npk_tree`                                                    |
+| `/codes/v1/oag/search`                                      | `search_oag_codes`                                                   |
+| `/codes/v1/oag`                                             | `browse_oag_tree`                                                    |
+| `/cantons/v1`                                               | `list_cantons`                                                       |
+| `/institutions/v1/institutions`                             | `list_institutions`                                                  |
+| `/procoffices/v1/po/public`                                 | `search_proc_offices`                                                |

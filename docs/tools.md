@@ -1,9 +1,9 @@
 # Tools reference
 
-The 14 tools, the prompt and the Skill that simap-mcp exposes, with every parameter. All tools are read-only.
+The 15 tools, the prompt and the Skill that simap-mcp exposes, with every parameter. All tools are read-only.
 
 - A tool rejects a parameter it does not know and names it.
-- Answers that show publications (`search_tenders`, `get_tender_details`, `get_publication_history`) end with the notice that [simap's API terms](https://www.simap.ch/en/about/legal) require: this is not an official publication, simap.ch is authoritative.
+- Answers that show publications (`search_tenders`, `search_awards`, `get_tender_details`, `get_publication_history`) end with the notice that [simap's API terms](https://www.simap.ch/en/about/legal) require: this is not an official publication, simap.ch is authoritative.
 - `lang` accepts `de`, `fr`, `it` or `en`. When simap has no text in that language, the tools fall back to German, French, English, then Italian.
 
 ## Tenders
@@ -12,20 +12,31 @@ The 14 tools, the prompt and the Skill that simap-mcp exposes, with every parame
 
 Search public tenders. All parameters are optional. With no filter at all, it returns what was published today (Europe/Zurich).
 
-| Parameter               | Type   | Description                                      |
-| ----------------------- | ------ | ------------------------------------------------ |
-| `search`                | string | Any word, `+required`, `"exact phrase"` (min 3)  |
-| `publicationFrom`       | date   | Start date (YYYY-MM-DD)                          |
-| `publicationUntil`      | date   | End date (YYYY-MM-DD), not before the start date |
-| `projectSubTypes`       | array  | [Project types](#project-types)                  |
-| `cantons`               | array  | [Canton codes](#cantons)                         |
-| `processTypes`          | array  | [Process types](#process-types)                  |
-| `pubTypes`              | array  | [Publication types](#publication-types)          |
-| `cpvCodes`              | array  | CPV codes (8 digits, e.g., `72000000`)           |
-| `bkpCodes`              | array  | BKP construction codes (e.g., `211`)             |
-| `issuedByOrganizations` | array  | UUIDs of issuing organizations                   |
-| `lastItem`              | string | Pagination token for next page                   |
-| `lang`                  | string | Language: `de`, `fr`, `it`, `en` (default: `en`) |
+| Parameter               | Type    | Description                                      |
+| ----------------------- | ------- | ------------------------------------------------ |
+| `search`                | string  | Any word, `+required`, `"exact phrase"` (min 3)  |
+| `publicationFrom`       | date    | Start date (YYYY-MM-DD)                          |
+| `publicationUntil`      | date    | End date (YYYY-MM-DD), not before the start date |
+| `projectSubTypes`       | array   | [Project types](#project-types)                  |
+| `cantons`               | array   | [Canton codes](#cantons)                         |
+| `processTypes`          | array   | [Process types](#process-types)                  |
+| `pubTypes`              | array   | [Publication types](#publication-types)          |
+| `openOnly`              | boolean | [Only calls still open](#open-calls-only)        |
+| `cpvCodes`              | array   | CPV codes (8 digits, e.g., `72000000`)           |
+| `bkpCodes`              | array   | BKP construction codes (e.g., `211`)             |
+| `issuedByOrganizations` | array   | UUIDs of issuing organizations                   |
+| `lastItem`              | string  | Pagination token for next page                   |
+| `lang`                  | string  | Language: `de`, `fr`, `it`, `en` (default: `en`) |
+
+#### Open calls only
+
+`openOnly: true` keeps the calls whose deadline to submit or apply has not passed, and shows each deadline with the days left (calculated by simap-mcp, in Swiss time).
+
+- simap cannot filter on deadlines, so the server reads every publication of the page: one request each. A page can keep few results, or none; the next `lastItem` is given all the same.
+- It searches the types `tender`, `competition`, `study_contract` and `request_for_information`. `pubTypes` can narrow them, not add others.
+- Without other filters, it covers every date, not only today.
+- A call whose deadline cannot be read is kept and marked "Not checked". One set at 00:00 is kept until the end of that day, with a note, because the buyer may mean the whole day.
+- simap filters on the latest publication of a project. When a lot has been awarded or abandoned since, the project no longer counts as a call, even if other lots are still open.
 
 #### Project types
 
@@ -77,6 +88,24 @@ A corrected call for tenders keeps its own type: there is no `correction` type.
 ```text
 AG, AI, AR, BE, BL, BS, FR, GE, GL, GR, JU, LU, NE, NW, OW, SG, SH, SO, SZ, TG, TI, UR, VD, VS, ZG, ZH
 ```
+
+### `search_awards`
+
+Search contract awards, newest first, with the winner, the price, the number of offers and the decision date of each one. All parameters are optional. With no filter at all, it returns the latest awards.
+
+It takes the same filters as `search_tenders` (`search`, `publicationFrom`, `publicationUntil`, `projectSubTypes`, `cantons`, `processTypes`, `cpvCodes`, `bkpCodes`, `issuedByOrganizations`, `lastItem`, `lang`), and:
+
+| Parameter | Type    | Description                                                |
+| --------- | ------- | ---------------------------------------------------------- |
+| `limit`   | integer | Maximum number of projects to return, 1–20 (default: `10`) |
+
+- The server reads awards one by one, up to 29 per call. When it stops early, `lastItem` goes on from the last project shown.
+- A project with lots has one award per lot. The awards of up to 10 lots are detailed, newest first; lots awarded before `publicationFrom` are left out. The output says how many are missing.
+- `search` looks at the tender, not at the name of the winner.
+- A price is shown as published. It can be missing (the law lets a buyer keep it back), be a range, or be a unit price that the note explains.
+- In a competition or a study contract, the list can hold every ranked participant, and the amounts can be prizes or compensation.
+- An award whose details cannot be read is still listed, and says so.
+- simap filters on the latest publication of a project: an award followed by another type of publication, such as the abandonment of another lot, is not found.
 
 ### `get_tender_details`
 

@@ -97,6 +97,21 @@ describe("tenders", () => {
     expect(awards[0]?.publicationId, "no award in the last 14 days").toMatch(UUID);
   });
 
+  it("search_tenders, open calls only", async () => {
+    const text = await call("search_tenders", { openOnly: true });
+    // Left out if simap renames the deadline or changes how it writes dates.
+    expect(text).toMatch(/^- \*\*(Submission|Application) Deadline:\*\* \d{4}-/m);
+    expect(text).toMatch(/\*\*Time left .*:\*\* (today|\d+ days? left)$/m);
+  });
+
+  it("search_awards", async () => {
+    const text = await call("search_awards", { limit: 5 });
+    expect(text).toMatch(/^- \*\*Decision Date:\*\* \d{4}-/m);
+    expect(text).toMatch(/^- \*\*Number of Submissions:\*\* \d+$/m);
+    // One award in five with a price is enough: the law lets a buyer keep it back.
+    expect(text).toMatch(/^\*\*Awardees:\*\*\n(- .*\n)*?- .+ — [\d.]+ [A-Z]{3}/m);
+  });
+
   it("get_tender_details", async ({ skip }) => {
     if (!projectId) skip();
     // The header alone is not enough: the tool returns it without an error

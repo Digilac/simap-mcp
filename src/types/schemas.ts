@@ -91,6 +91,8 @@ export const LotEntrySchema = z.object({
   lotNumber: z.number(),
   lotTitle: TranslationSchema.nullish(),
   pubType: z.string().nullish(),
+  publicationId: z.string().nullish(),
+  publicationDate: z.string().nullish(),
 });
 
 export const ProjectSearchEntrySchema = z.object({
