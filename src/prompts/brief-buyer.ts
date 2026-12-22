@@ -63,15 +63,15 @@ export function buildBriefBuyerPrompt({ buyer, focus }: BriefBuyerArgs): string 
     ? `1. Call \`get_tender_details\` with \`projectId: "${projectId}"\` and \`fullRaw: true\`. The buyer is its "Contracting Authority".
 2. Its ID is \`base.procOfficeId\` in the full raw response. It stands for that office only, which is what I want. Only if it is missing, call \`search_proc_offices\` with a distinctive word of the name as \`search\`.`
     : `1. The buyer is ${formatInlineCode(buyer)}.
-2. Find its ID. For a whole city, canton or organization, call \`list_institutions\` with a distinctive word of the name as \`search\`: an institution covers all its offices. For one department, or when no institution matches, call \`search_proc_offices\` and take the ID of the office. A shorter or translated name can help.`;
+2. Find its ID or IDs. For a whole city, canton or organization, call \`list_institutions\` with a distinctive word of the name as \`search\`: an institution covers all its offices. For one department, or when no institution matches, as for most municipalities, call \`search_proc_offices\` and take the ID of every office of that buyer. Never take their "Institution ID": it can be a catch-all shared by all the municipalities of a canton. A shorter or translated name can help.`;
 
   const filter = focus
     ? `Look only at this line of business: ${formatInlineCode(focus)}. Call \`list_domains\` and pass the domains that match as \`domains\` in the searches of steps 4 and 5. If none matches, find CPV codes with \`search_cpv_codes\` and pass them as \`cpvCodes\`. Say in the briefing which ones you used.`
     : "Look at everything this buyer purchases: pass no domain and no code.";
 
   const steps = [
-    `Call \`search_tenders\` with \`issuedByOrganizations: ["<ID>"]\` and \`openOnly: true\` for the calls open now. If it gives a \`lastItem\`, read one more page.`,
-    `Call \`search_awards\` with \`issuedByOrganizations: ["<ID>"]\`, \`limit: 20\` and \`publicationFrom\` set to two years before today. While it gives a \`lastItem\`, call again with the same filters and that \`lastItem\`, up to ${MAX_PAGES} pages. Stop there even if there are more.`,
+    `Call \`search_tenders\` with \`issuedByOrganizations: [<IDs>]\` and \`openOnly: true\` for the calls open now. If it gives a \`lastItem\`, read one more page.`,
+    `Call \`search_awards\` with \`issuedByOrganizations: [<IDs>]\`, \`limit: 20\` and \`publicationFrom\` set to two years before today. While it gives a \`lastItem\`, call again with the same filters and that \`lastItem\`, up to ${MAX_PAGES} pages. Stop there even if there are more.`,
     ...(projectId
       ? [
           `Pick up to three of these awards that look closest to the tender of step 1, and call \`get_tender_details\` with their "Project ID" and the "Publication ID" of that award, to compare what was bought. Without the "Publication ID", a project with lots gives its newest lot.`,
@@ -113,7 +113,7 @@ ${steps.join("\n")}
 
 ## Briefing
 
-Start with one sentence: how many awards you read, and their oldest and newest publication dates. If the last page of awards still gave a \`lastItem\`, say that there may be older ones you did not read${focus ? "" : ", and that this prompt goes further back with a line of business as `focus`"}. If simap returns no award, say so${projectId ? ", offer to look at the whole institution instead," : ""} and leave out the sections that need them.
+Start with one sentence: how many awards you read, and their oldest and newest publication dates. If the last page of awards still gave a \`lastItem\`, say that there may be older ones you did not read${focus ? "" : ", and that this prompt goes further back with a line of business as `focus`"}. If simap returns no award, say so${projectId ? ", offer to look at the other offices of the same buyer," : ""} and leave out the sections that need them.
 
 ${sections.join("\n\n")}
 
@@ -124,7 +124,7 @@ ${sections.join("\n\n")}
 - Count an award once: a buyer sometimes publishes the same contract twice, with the same winner, price and decision date. The lots of one project are separate awards.
 - Leave out of the price figures what is not the total price of one contract: unit or hourly prices, ranges, prizes, other currencies. Read the price note and the note of each company, which can say what an amount covers; an amount far too small for the contract may be a unit price too. Say how many you left out.
 - In a competition or a study (the "Type" of the project), the list can hold every ranked participant. When it ranks several companies, only rank 1 won, unless a note says otherwise; a company listed alone won, whatever its rank. The amounts are usually prizes or compensation: leave them out of the price figures. With a Type that starts with \`overall_performance\`, the amount of the winner can be the price of the contract: judge from its size, the subject and the notes, and say when you are not sure.
-- Any other award can also name several companies. With the same amount, they may be partners in one contract: count the price once. With an amount each, it may be a framework contract, and the amounts ceilings: leave them out of the price figures and show them apart.
+- Any other award can also name several companies. With the same amount, they may be partners in one contract: count the price once. With an amount each, it may be a framework contract, and the amounts ceilings: leave them out of the price figures and show them apart. When the notes give each company its own lot or part, these are separate awards at real prices.
 - Never add up prices into a budget. For any other Type, "rank" does not mean that a company lost.
 - Direct awards usually give no number of offers. A direct award is a legal procedure with several possible reasons: report it, do not judge it.
 - An award whose details could not be read still counts as an award. Say how many there were.

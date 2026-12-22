@@ -36,6 +36,9 @@ describe("brief_buyer", () => {
     it("starts from the whole institution when given a name", () => {
       expect(byName).toContain("The buyer is `Ville de Lausanne`.");
       expect(byName).toContain("call `list_institutions`");
+      // simap files most municipalities under one "Other City / Municipality".
+      expect(byName).toContain("the ID of every office of that buyer");
+      expect(byName).toContain('Never take their "Institution ID"');
       expect(byName).not.toContain("get_tender_details");
       expect(byName).not.toContain("The tender you started from");
     });
@@ -47,7 +50,7 @@ describe("brief_buyer", () => {
       // Two offices can have almost the same name: only the ID is safe.
       expect(byLink).toContain("Its ID is `base.procOfficeId`");
       expect(byLink).not.toContain("Name the offices");
-      expect(byLink).toContain("offer to look at the whole institution instead");
+      expect(byLink).toContain("offer to look at the other offices of the same buyer");
       expect(byLink).not.toContain("list_institutions");
       expect(byLink).toContain("### 6. The tender you started from");
       // Without it, the tool opens the newest lot instead of the one compared.
