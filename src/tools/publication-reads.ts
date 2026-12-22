@@ -15,11 +15,12 @@ import { PublicationDetailsSchema } from "../types/schemas.js";
 const CONCURRENT_READS = 5;
 
 /**
- * How long one tool call spends on reads, the wait for the rate limiter
- * included. MCP clients commonly give up on a call after 60 seconds, and would
- * then lose the search results too.
+ * MCP clients commonly give up on a call after 60 seconds, and would then lose
+ * the search results too. Reads stop after 30 seconds, or 50 seconds into the
+ * call when the search itself had to wait for the rate limiter.
  */
-const TIME_BUDGET_MS = 30_000;
+const READ_BUDGET_MS = 30_000;
+const CALL_BUDGET_MS = 50_000;
 
 export interface PublicationRef {
   projectId: string;
@@ -44,16 +45,20 @@ async function readPublication(ref: PublicationRef): Promise<PublicationDetails>
 
 /**
  * Returns the details of each publication, in the order given. One that cannot
- * be read, or not in time, is logged and comes back undefined: the search result it belongs to,
- * and the token of the next page, are still worth showing.
+ * be read, or not in time, is logged and comes back undefined: the search
+ * result it belongs to, and the token of the next page, are still worth
+ * showing. `callStartedAt` is when the tool was called, before its search.
  */
 export async function readPublications(
   refs: PublicationRef[],
-  toolName: string
+  toolName: string,
+  callStartedAt: number
 ): Promise<(PublicationDetails | undefined)[]> {
   const results: (PublicationDetails | undefined)[] = refs.map(() => undefined);
   let next = 0;
-  let timeIsUp = false;
+  const callTimeLeft = callStartedAt + CALL_BUDGET_MS - Date.now();
+  const budget = Math.min(READ_BUDGET_MS, callTimeLeft);
+  let timeIsUp = budget <= 0;
 
   async function readNext(): Promise<void> {
     while (!timeIsUp && next < refs.length) {
@@ -74,7 +79,7 @@ export async function readPublications(
         timeIsUp = true;
         console.error(`${toolName}: stopped reading publications, out of time`);
         resolve();
-      }, TIME_BUDGET_MS);
+      }, budget);
     }),
   ]);
   clearTimeout(timer);

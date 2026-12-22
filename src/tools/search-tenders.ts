@@ -67,6 +67,7 @@ export type SearchTendersInput = z.infer<typeof searchTendersInputSchema>;
  * Handler for search_tenders.
  */
 async function handler(params: SearchTendersInput) {
+  const startedAt = Date.now();
   const { lang, openOnly } = params;
   let { pubTypes } = params;
 
@@ -110,7 +111,8 @@ async function handler(params: SearchTendersInput) {
     if (openOnly) {
       const details = await readPublications(
         data.projects.map(({ id, publicationId }) => ({ projectId: id, publicationId })),
-        "search_tenders"
+        "search_tenders",
+        startedAt
       );
       const now = new Date();
       entries = entries.flatMap((entry, index) => {

@@ -153,6 +153,7 @@ function formatLeftOut({ olderLots, extraLots }: ProjectAwards, from?: string): 
  * Handler for search_awards.
  */
 async function handler(params: SearchAwardsInput) {
+  const startedAt = Date.now();
   const { lang, publicationFrom } = params;
 
   const swappedDates = swappedDatesMessage(params);
@@ -178,7 +179,8 @@ async function handler(params: SearchAwardsInput) {
       selected.flatMap(({ project, awards }) =>
         awards.map(({ publicationId }) => ({ projectId: project.id, publicationId }))
       ),
-      "search_awards"
+      "search_awards",
+      startedAt
     );
 
     let result = formatHeader("simap Awards", selected.length);
