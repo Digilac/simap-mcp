@@ -145,11 +145,15 @@ describe("simap MCP server (FastMCP)", () => {
     );
   });
 
-  it("exposes the analyze_tender prompt with its arguments", async () => {
+  it("exposes the prompts with their arguments", async () => {
     const prompts = await client.listPrompts();
-    expect(prompts.map((p) => p.name)).toEqual(["analyze_tender"]);
+    expect(prompts.map((p) => p.name)).toEqual(["analyze_tender", "brief_buyer"]);
     expect(prompts[0].arguments).toEqual([
       expect.objectContaining({ name: "url", required: true }),
+    ]);
+    expect(prompts[1].arguments).toEqual([
+      expect.objectContaining({ name: "buyer", required: true }),
+      expect.objectContaining({ name: "focus", required: false }),
     ]);
   });
 
@@ -162,6 +166,13 @@ describe("simap MCP server (FastMCP)", () => {
     const text = (result.messages[0].content as { text: string }).text;
     expect(text).toContain('projectId: "11111111-1111-4111-8111-111111111111"');
     expect(text).toContain('lang: "fr"');
+  });
+
+  it("renders brief_buyer from a name", async () => {
+    const result = await client.getPrompt("brief_buyer", { buyer: "Ville de Nyon" });
+    const text = (result.messages[0].content as { text: string }).text;
+    expect(text).toContain("The buyer is `Ville de Nyon`.");
+    await expect(client.getPrompt("brief_buyer", {})).rejects.toThrow(/buyer/);
   });
 
   it("rejects analyze_tender calls without a url", async () => {

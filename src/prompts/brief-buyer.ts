@@ -1,0 +1,168 @@
+/**
+ * Prompt: brief_buyer
+ * Guides the model through a briefing on one public buyer: what it buys, who
+ * wins, at what prices, and what it has open now.
+ *
+ * Like every prompt here, it only produces instructions: the model reads the
+ * data itself through the organization and search tools.
+ */
+
+import type { FastMCP } from "@prefecthq/fastmcp-ts/server";
+import { z } from "zod";
+import type { Language } from "../types/index.js";
+import { formatInlineCode } from "../utils/formatting.js";
+import { parseTenderReference } from "./analyze-tender.js";
+import { parsePromptArgs } from "./parse-args.js";
+
+/**
+ * Schema for brief_buyer arguments. MCP prompt arguments are always strings.
+ * Exported so tests can import the source of truth.
+ */
+export const briefBuyerArgsSchema = z.object({
+  buyer: z
+    .string()
+    .trim()
+    .min(1)
+    .describe("Name of the buyer, or the simap.ch link of one of its tenders"),
+  focus: z
+    .string()
+    .trim()
+    .optional()
+    .describe("Line of business to look at, in plain words. Everything by default"),
+});
+export type BriefBuyerArgs = z.infer<typeof briefBuyerArgsSchema>;
+
+/**
+ * Pages of awards to read. Each award takes one request, of the 60 per minute
+ * that the server allows itself: three pages take a minute or two.
+ */
+const MAX_PAGES = 3;
+
+const LANGUAGE_NAMES: Record<Language, string> = {
+  de: "German",
+  fr: "French",
+  it: "Italian",
+  en: "English",
+};
+
+/**
+ * Builds the prompt text for brief_buyer. Exported for tests.
+ */
+export function buildBriefBuyerPrompt({ buyer, focus }: BriefBuyerArgs): string {
+  const { projectId, lang } = parseTenderReference(buyer);
+
+  // The prompt is in English, so it cannot tell which language to answer in.
+  const firstMessageLanguage = projectId
+    ? LANGUAGE_NAMES[lang]
+    : "the language of the buyer's name";
+
+  // A link leads to the office that published the tender. Its canton or city
+  // can have hundreds of others, whose purchases would drown those of the office.
+  const findBuyer = projectId
+    ? `1. Call \`get_tender_details\` with \`projectId: "${projectId}"\`. The buyer is its "Contracting Authority".
+2. Find the ID of that office, not of its institution: call \`search_proc_offices\` with a distinctive word of the name as \`search\`, such as an acronym.`
+    : `1. The buyer is ${formatInlineCode(buyer)}.
+2. Find its ID. For a whole city, canton or organization, call \`list_institutions\` with a distinctive word of the name as \`search\`: an institution covers all its offices. For one department, or when no institution matches, call \`search_proc_offices\` and take the ID of the office. A shorter or translated name can help.`;
+
+  const filter = focus
+    ? `Look only at this line of business: ${formatInlineCode(focus)}. Call \`list_domains\` and pass the domains that match as \`domains\` in the searches of steps 4 and 5. If none matches, find CPV codes with \`search_cpv_codes\` and pass them as \`cpvCodes\`. Say in the briefing which ones you used.`
+    : "Look at everything this buyer purchases: pass no domain and no code.";
+
+  const steps = [
+    `Call \`search_tenders\` with \`issuedByOrganizations: ["<ID>"]\` and \`openOnly: true\` for the calls open now. If it gives a \`lastItem\`, read one more page.`,
+    `Call \`search_awards\` with \`issuedByOrganizations: ["<ID>"]\`, \`limit: 20\` and \`publicationFrom\` set to two years before today. While it gives a \`lastItem\`, call again with the same filters and that \`lastItem\`, up to ${MAX_PAGES} pages. Stop there even if there are more.`,
+    ...(projectId
+      ? [
+          `Pick up to three of these awards that look closest to the tender of step 1, and call \`get_tender_details\` with their project ID to compare what was bought.`,
+        ]
+      : []),
+    `Write the briefing below using only the data returned by these tools.`,
+  ].map((step, index) => `${index + 4}. ${step}`);
+
+  const sections = [
+    `In short
+Three to five findings that matter to a company thinking of bidding.`,
+    `What it buys
+Table of the main kinds of purchases (trade or subject), with the number of awards and the lowest and highest price. Say that you grouped them from their titles. Name the offices that publish the most (one office can appear under several spellings), and the split between open, selective, invitation and direct awards.`,
+    `Who wins
+Table of the companies that won more than one award, with the number, the subjects and the amounts. Say so when nobody stands out.`,
+    `Prices and competition
+Lowest, median and highest price, and the number of offers per award. Name the kinds of contracts that draw few offers and those that draw many.`,
+    `Open now
+Table of the open calls with their subject, deadline, days left and simap link. List requests for information apart: they award nothing, but a call for tenders may follow. When an award you read helps to size a call up, say so.`,
+    ...(projectId
+      ? [
+          `The tender you started from
+What is bought, its deadlines and the days left. Then the closest awards, with the winner, the price, the number of offers and how each one differs. Say so when none is comparable, and do not guess a budget.`,
+        ]
+      : []),
+    `What to check
+What the data does not tell, and what to look at before bidding.`,
+  ].map((section, index) => `### ${index + 1}. ${section}`);
+
+  return `Prepare a briefing on a Swiss public buyer from its publications on simap.ch, for a company that may bid for its contracts.
+
+Write it in the language of our conversation or, if this is its first message, in ${firstMessageLanguage}. Pass that language as \`lang\` to the tools that take it.
+
+## Steps
+
+${findBuyer} If several different buyers match, list them and ask me which one before going further. If none does, say so and stop.
+3. ${filter}
+${steps.join("\n")}
+
+## Briefing
+
+Start with one sentence: how many awards you read, and their oldest and newest publication dates. If the last page of awards still gave a \`lastItem\`, say that there may be older ones you did not read${focus ? "" : ", and that this prompt goes further back with a line of business as `focus`"}. If simap returns no award, say so and leave out the sections that need them.
+
+${sections.join("\n\n")}
+
+## Rules
+
+- Never invent information, and count before you write a number: every figure must come from the awards you read.
+- Keep facts apart from your own reading of them. Write "may" for an interpretation.
+- Count an award once: a buyer sometimes publishes the same contract twice, with the same winner, price and decision date. The lots of one project are separate awards.
+- Leave out of the price figures what is not the total price of one contract: unit or hourly prices, which nothing marks as such but their size, ranges, prizes, other currencies. Say how many you left out.
+- An award can name several companies. With the same amount, they may be partners in one contract: count the price once. With an amount each, it may be a framework contract, and the amounts ceilings: leave them out of the price figures and show them apart.
+- Never add up prices into a budget. "rank" is a position in the list, not a score.
+- Direct awards give no number of offers. A direct award is a legal procedure with several possible reasons: report it, do not judge it.
+- An award whose details could not be read still counts as an award. Say how many there were.
+- simap does not hold every purchase: small contracts are often not published there. Say so.
+- If the last page of open calls still gave a \`lastItem\`, say that an older one can be missing.
+- End with the notice that closes the tool outputs, word for word: simap requires it.
+- If a tool returns an error, follow what it says to fix the call. Otherwise report it and stop instead of guessing.`;
+}
+
+/**
+ * Handler for brief_buyer. Exported for tests.
+ */
+export function handler(rawArgs: Record<string, string> = {}): string {
+  return buildBriefBuyerPrompt(
+    parsePromptArgs("brief_buyer", briefBuyerArgsSchema, rawArgs)
+  );
+}
+
+export function registerBriefBuyer(server: FastMCP): void {
+  server.prompt(
+    {
+      name: "brief_buyer",
+      title: "Brief me on a buyer",
+      description:
+        "Briefing on a public buyer from its simap publications: what it buys, who wins, at what prices, how many offers it gets and what is open now",
+      arguments: [
+        {
+          name: "buyer",
+          description:
+            "Name of the buyer, e.g. Ville de Lausanne, or the simap.ch link of one of its tenders",
+          required: true,
+        },
+        {
+          name: "focus",
+          description:
+            "Line of business to look at, e.g. IT or heating (optional: everything by default)",
+          required: false,
+        },
+      ],
+    },
+    handler
+  );
+}

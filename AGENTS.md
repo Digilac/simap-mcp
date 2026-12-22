@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository. `CLAUDE.md` is a symlink 
 
 ## Project Overview
 
-MCP (Model Context Protocol) server that integrates with simap.ch, Switzerland's public procurement platform. Exposes 16 tools, 1 prompt (`analyze_tender`) and 1 Skill (`simap-workflow`, MCP Skills extension) for searching and retrieving tender information, nomenclature codes (CPV/BKP/NPK/OAG), and organization data.
+MCP (Model Context Protocol) server that integrates with simap.ch, Switzerland's public procurement platform. Exposes 16 tools, 2 prompts (`analyze_tender`, `brief_buyer`) and 1 Skill (`simap-workflow`, MCP Skills extension) for searching and retrieving tender information, nomenclature codes (CPV/BKP/NPK/OAG), and organization data.
 
 ## Documentation
 
@@ -39,14 +39,14 @@ npm run test:live    # Every tool against the real simap API (scheduled weekly)
 
 ## Source Layout
 
-The annotated file tree is in [ARCHITECTURE.md](./ARCHITECTURE.md#file-structure). It lives there only, so it cannot drift from a copy here. In short: `src/api/` is the simap HTTP client, `src/tools/` the 16 tools (`codes/` holds the nomenclature and canton tools, `organizations/` the institution, procurement-office and publication-history tools), `src/prompts/` and `src/skills/` the prompt and the Skill, `src/types/` the Zod schemas and types, `src/utils/` the shared helpers.
+The annotated file tree is in [ARCHITECTURE.md](./ARCHITECTURE.md#file-structure). It lives there only, so it cannot drift from a copy here. In short: `src/api/` is the simap HTTP client, `src/tools/` the 16 tools (`codes/` holds the nomenclature and canton tools, `organizations/` the institution, procurement-office and publication-history tools), `src/prompts/` and `src/skills/` the prompts and the Skill, `src/types/` the Zod schemas and types, `src/utils/` the shared helpers.
 
 Tests live under `tests/`, one folder per area (`api/`, `tools/`, `prompts/`, `skills/`, `utils/`) plus `tests/server.test.ts`. Tool tests are flat in `tests/tools/`, whatever the tool's subfolder in `src/`. `tests/live/` holds the live smoke tests, which `npm test` does not run.
 
 ## Key Patterns
 
 - **Tool registration** — the server is built on [FastMCP for TypeScript](https://github.com/PrefectHQ/fastmcp-ts) (`@prefecthq/fastmcp-ts`). Each tool exports `*InputSchema` (`z.object({...})`), `*Input` (inferred type), and a `register*()` function that takes a `FastMCP` instance and calls the shared `registerTool(server, { name, title, description, input: schema }, handler)` (`src/utils/register-tool.ts`) — never `server.tool()` directly. The helper advertises an input-mode JSON Schema (so `.default()` fields are not `required`), attaches the read-only tool annotations (`readOnlyHint: true`, …) and the `title`, and returns validation failures as `isError` tool results with field paths instead of FastMCP's protocol errors. Handlers return Markdown strings directly (FastMCP wraps them in a text content block) or a `ToolResult` for errors — never `throw` for user-facing errors; tests import the schema directly to avoid drift.
-- **Prompts** — each prompt in `src/prompts/` exports an args schema, a pure `build*Prompt()` and a `register*()` that calls `server.prompt()`. Prompts only emit instructions that drive the existing tools; invalid args are thrown (prompts have no `isError` result).
+- **Prompts** — each prompt in `src/prompts/` exports an args schema, a pure `build*Prompt()` and a `register*()` that calls `server.prompt()`; `parsePromptArgs()` validates the arguments. Prompts only emit instructions that drive the existing tools; invalid args are thrown (prompts have no `isError` result).
 - **Skills** — `src/skills/` publishes Skills with `server.skills()` (MCP Skills extension). Each Skill builds its `SKILL.md` in code and reuses the prompt constants it shares (e.g. `TENDER_ANALYSIS_SECTIONS` / `TENDER_ANALYSIS_RULES` from `analyze-tender.ts`) so they cannot drift. Skills only document the existing tools.
 - **API client** — `SimapClient` (singleton `simap`) wraps `fetch`, handles URL building (via the module-level exported `buildUrl()`), timeouts, Zod response validation, and typed error mapping. It composes a `SlidingWindowRateLimiter` (default 60 req/min, FIFO-ordered, single outstanding timer) and a `ResponseCache`: pass `cacheTtlMs: REFERENCE_DATA_TTL_MS` for reference data (codes, cantons, institutions), never for tenders.
 - **Error handling** — tool handlers route caught errors through `toToolErrorResult()` (`src/utils/errors.ts`) which returns a FastMCP `ToolResult` (`isError: true`) and distinguishes `SimapApiError` 404 / other 4xx / 5xx / network / timeout / generic. Always logs the original error to stderr first. Application-level validation (e.g. "at least one of X/Y") uses `toolErrorResult(text)`.

@@ -197,7 +197,7 @@ List the subcategories of a code.
 | `parentCode` | string | Parent code (optional, omit for root categories) |
 | `lang`       | string | Language: `de`, `fr`, `it`, `en` (default: `en`) |
 
-## Prompt
+## Prompts
 
 ### `analyze_tender`
 
@@ -208,6 +208,19 @@ Asks for a structured bid/no-bid analysis of one tender in eight sections: overv
 | `url`    | yes      | simap.ch link to the tender (`https://www.simap.ch/fr/project-detail/<projectId>`), or its project number or title |
 
 The language of the link (`/fr/`, `/de/`…) sets the language of the tender's details; the default is `en`.
+
+### `brief_buyer`
+
+Asks for a briefing on one public buyer: what it buys, who wins, at what prices, how many offers it gets, and what is open now.
+
+| Argument | Required | Description                                                                                  |
+| -------- | -------- | -------------------------------------------------------------------------------------------- |
+| `buyer`  | yes      | Name of the buyer, or the simap.ch link of one of its tenders                                |
+| `focus`  | no       | Line of business to look at, in plain words, such as `IT` or `heating` (default: everything) |
+
+- **A name** covers a whole city, canton or organization, or one department if you name it. **A link** covers only the office that published the tender, and the briefing then compares that tender with the closest past awards.
+- It reads the awards of the last two years, 60 projects at most, newest first. For a large buyer, that can be a few months: give a `focus` to go further back.
+- simap does not hold every purchase, and some awards give no price or an hourly one. The briefing says what it left out.
 
 ## Skill
 
