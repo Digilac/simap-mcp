@@ -702,6 +702,22 @@ describe("plainText", () => {
     expect(link("http://www.simap.ch/", "<u>www.simap.ch</u>")).toBe(
       "Siehe www.simap.ch."
     );
+    expect(link("https://x.ch/a?b=1&amp;c=2", "x.ch/a?b=1&amp;<b>c=2</b>")).toBe(
+      "Siehe x.ch/a?b=1&c=2."
+    );
+    expect(link("https://x.ch/docs", "x.ch/docs-old")).toBe(
+      "Siehe x.ch/docs-old (https://x.ch/docs)."
+    );
+    expect(link("https://x.ch", '<span title="x.ch">hier</span>')).toBe(
+      "Siehe hier (https://x.ch)."
+    );
+    for (const attributes of [
+      "href='https://x.ch'",
+      "HREF = https://x.ch",
+      `title=' href="https://y.ch"' href=" https://x.ch "`,
+    ]) {
+      expect(plainText(`<a ${attributes}>hier</a>`, "de")).toBe("hier (https://x.ch)");
+    }
     expect(plainText('<a>ohne</a> <a href="">leer</a></a>', "de")).toBe("ohne leer");
   });
 
@@ -965,7 +981,13 @@ describe("formatPublicationDetails — fields outside the response schema", () =
           otherAppointments: [{ name: { de: "**Frist:** morgen" } }],
         } as object,
         decision: { vendors: [{ vendorName: " ### B AG", rank: 1 }] },
-        publishers: [{ name: "+ C" }, { name: "D-E #1" }],
+        publishers: [
+          { name: "+ C" },
+          { name: "#1 D-E" },
+          { name: "+GF+" },
+          { name: "__F:__ G" },
+          { name: "---" },
+        ],
       },
       "de"
     );
@@ -974,10 +996,13 @@ describe("formatPublicationDetails — fields outside the response schema", () =
       "  - \\# Preis\n",
       "  - 1. Preis - 50 %\n",
       "\n- \\> Frage\n",
-      "\n- \\**Frist:** morgen\n",
-      "\n- \\### B AG — rank 1\n",
+      "\n- \\*\\*Frist:** morgen\n",
+      "\n- \\#\\#\\# B AG — rank 1\n",
       "\n- \\+ C\n",
-      "\n- D-E #1\n",
+      "\n- #1 D-E\n",
+      "\n- +GF+\n",
+      "\n- \\_\\_F:__ G\n",
+      "\n- \\-\\-\\-\n",
     ]) {
       expect(output).toContain(item);
     }

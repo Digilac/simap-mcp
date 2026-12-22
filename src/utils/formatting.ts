@@ -113,10 +113,31 @@ const HTML_ENTITIES: Record<string, string> = {
   "&#39;": "'",
 };
 
+const ATTRIBUTE = /\s([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
+
+/** The address an opening `<a …>` tag points to, or an empty string. */
+function linkAddress(tag: string): string {
+  for (const [, name, ...values] of tag.matchAll(ATTRIBUTE)) {
+    if (name.toLowerCase() === "href") {
+      return values
+        .join("")
+        .trim()
+        .replace(/^mailto:/i, "");
+    }
+  }
+  return "";
+}
+
+/** An address as a text usually shows it: no `https://`, no final slash. */
+function bareAddress(address: string): string {
+  return address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+}
+
 /**
  * Turns a simap value (translation, string, number or flag) into plain text on
  * one line. Descriptions come as HTML, so tags are removed, entities decoded and
- * the address of a link added after its text when the text does not show it. Like {@link singleLine}, the result cannot add lines to the output.
+ * the address of a link added after its text when the text does not show it. Like
+ * {@link singleLine}, the result cannot add lines to the output.
  */
 export function plainText(value: unknown, lang: Language): string {
   if (typeof value === "number") return String(value);
@@ -131,14 +152,14 @@ export function plainText(value: unknown, lang: Language): string {
   const withoutHtml = text
     .replace(HTML_TAG, (match: string, closing: string, tag: string, at: number) => {
       if (tag.toLowerCase() === "a" && !closing) {
-        const [, address = ""] = /\shref="(?:mailto:)?([^"]*)"/i.exec(match) ?? [];
-        link = { address, start: at + match.length };
+        link = { address: linkAddress(match), start: at + match.length };
       } else if (tag.toLowerCase() === "a" && link.address) {
         // An address the text already shows is not repeated.
         const { address, start } = link;
         link = { address: "", start: 0 };
-        const bare = address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-        return text.slice(start, at).includes(bare) ? "" : ` (${address})`;
+        const shown = plainText(text.slice(start, at), lang).split(" ").map(bareAddress);
+        const isShown = shown.includes(bareAddress(plainText(address, lang)));
+        return isShown ? "" : ` (${address})`;
       }
       if (INLINE_TAG.test(tag)) return "";
       return tag.toLowerCase() === "li" && !closing ? " • " : " ";
@@ -148,12 +169,17 @@ export function plainText(value: unknown, lang: Language): string {
 }
 
 /**
- * A list item that starts with text from simap. A Markdown marker there (`#`,
- * `-`, `**`…) would open a heading, a list or a field inside the item, so it is
- * escaped.
+ * A Markdown marker that would open a heading, a list, a quote, a rule, a code
+ * block or a bold label. `#1 AG` and `+GF+` are plain names, not markers.
  */
+const LEADING_MARKER = /^(?:[*_]+|>|[#+-]+(?=\s|$)|-{3,}|`{3,}|~{3,})/;
+
+/** A list item that starts with text from simap, its leading marker escaped. */
 function listItem(text: string, indent = ""): string {
-  return `${indent}- ${text.replace(/^\s*(?=[#>*+-]|`{3}|~{3})/, "\\")}\n`;
+  const escaped = text
+    .trimStart()
+    .replace(LEADING_MARKER, (marker) => marker.replace(/./g, "\\$&"));
+  return `${indent}- ${escaped}\n`;
 }
 
 /** A `- **Label:** value` line, or nothing when there is no value. */
