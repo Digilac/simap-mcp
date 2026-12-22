@@ -41,6 +41,11 @@ describe("simap-workflow skill", () => {
       expect(body).toContain("`publicationFrom`");
     });
 
+    it("does not recommend the correction filter, which simap rejects", () => {
+      expect(body).toContain('`pubTypes: ["tender"]`');
+      expect(body).not.toContain('"correction"');
+    });
+
     it("follows the workflow order: filters, search, details, history, analysis", () => {
       const headings = [...body.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
       expect(headings).toEqual([

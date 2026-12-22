@@ -56,7 +56,9 @@ export const searchTendersInputSchema = z.object({
     .min(3)
     .max(500)
     .optional()
-    .describe("Search text (min 3 characters)"),
+    .describe(
+      'Search text (min 3 characters). Matches tenders with ANY of the words, newest first. Put + before each word to require them all (+school +roof), or double quotes around an exact phrase ("school roof")'
+    ),
   publicationFrom: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be YYYY-MM-DD format")
@@ -116,7 +118,7 @@ export const searchTendersInputSchema = z.object({
     )
     .max(14)
     .optional()
-    .describe("Publication types (tender, award_tender, correction, etc.)"),
+    .describe("Publication types (tender, award_tender, revocation, etc.)"),
   cpvCodes: z
     .array(z.string().regex(/^[0-9]{8}$/))
     .max(50)

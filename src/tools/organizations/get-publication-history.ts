@@ -6,10 +6,10 @@
 import type { FastMCP } from "@prefecthq/fastmcp-ts/server";
 import { z } from "zod";
 import { simap } from "../../api/client.js";
-import { ENDPOINTS, SIMAP_API_BASE } from "../../api/endpoints.js";
+import { ENDPOINTS } from "../../api/endpoints.js";
 import { SimapApiError, type PastPublicationsResponse } from "../../types/api.js";
 import { PastPublicationsResponseSchema } from "../../types/schemas.js";
-import { toToolErrorResult } from "../../utils/errors.js";
+import { toToolErrorResult, toolErrorResult } from "../../utils/errors.js";
 import { registerTool } from "../../utils/register-tool.js";
 
 /**
@@ -17,7 +17,11 @@ import { registerTool } from "../../utils/register-tool.js";
  */
 export const getPublicationHistoryInputSchema = z.object({
   publicationId: z.string().uuid().describe("Current publication ID (UUID)"),
-  lotId: z.string().uuid().optional().describe("Lot ID (optional, to filter by lot)"),
+  lotId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe("Lot ID (UUID). Required for a project with lots; leave out otherwise"),
 });
 export type GetPublicationHistoryInput = z.infer<typeof getPublicationHistoryInputSchema>;
 
@@ -62,7 +66,7 @@ async function handler(params: GetPublicationHistoryInput) {
     );
 
     if (!data.pastPublications || data.pastPublications.length === 0) {
-      return "No previous publications found for this project.";
+      return `No previous publications found for this ${lotId ? "lot" : "project"}.`;
     }
 
     let result = `# Publication History\n\n`;
@@ -80,22 +84,20 @@ async function handler(params: GetPublicationHistoryInput) {
       if (pub.corrected) {
         result += `- **Corrected:** Yes\n`;
       }
-      result += `- **ID:** \`${pub.id}\`\n`;
-
-      // Add simap URL
-      const simapUrl = `${SIMAP_API_BASE.replace("/api", "")}/publications/${pub.id}`;
-      result += `- **simap URL:** ${simapUrl}\n`;
-
-      result += "\n";
+      result += `- **ID:** \`${pub.id}\`\n\n`;
     }
 
     result += `*Use get_tender_details with the publication ID to see full details.*`;
 
     return result;
   } catch (error) {
-    // API returns 400 when no history is available — treat as "no data", not an error
-    if (error instanceof SimapApiError && error.statusCode === 400) {
-      return "No history available for this publication. This may indicate it is the first publication of the project.";
+    // simap answers 400 when the project has lots and no lot is given. A
+    // publication without history is a 200 with an empty list.
+    if (error instanceof SimapApiError && error.statusCode === 400 && !lotId) {
+      console.error("get_publication_history error:", error);
+      return toolErrorResult(
+        'simap needs a lotId to return this history, as it does for every project with lots. Call get_publication_history again with the "Lot ID" that get_tender_details shows under the lot.'
+      );
     }
 
     return toToolErrorResult(error, {

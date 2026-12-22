@@ -72,7 +72,7 @@ describe.each(["cpv", "bkp", "npk", "oag"])("%s codes", (key) => {
 
 describe("tenders", () => {
   let projectId: string | undefined;
-  let awardPublicationIds: string[] = [];
+  let awards: { projectId: string; publicationId: string }[] = [];
 
   it("search_tenders", async () => {
     const text = await call("search_tenders", { publicationFrom: daysAgo(14) });
@@ -86,10 +86,12 @@ describe("tenders", () => {
       publicationFrom: daysAgo(14),
       pubTypes: ["award_tender"],
     });
-    awardPublicationIds = [...text.matchAll(/\*\*Publication ID:\*\* (\S+)/g)]
-      .map((match) => match[1])
+    awards = [
+      ...text.matchAll(/\*\*Project ID:\*\* (\S+)\n- \*\*Publication ID:\*\* (\S+)/g),
+    ]
+      .map(([, projectId, publicationId]) => ({ projectId, publicationId }))
       .slice(0, 3);
-    expect(awardPublicationIds[0], "no award in the last 14 days").toMatch(UUID);
+    expect(awards[0]?.publicationId, "no award in the last 14 days").toMatch(UUID);
   });
 
   it("get_tender_details", async ({ skip }) => {
@@ -101,14 +103,19 @@ describe("tenders", () => {
   });
 
   it("get_publication_history", async ({ skip }) => {
-    if (awardPublicationIds.length === 0) skip();
+    if (awards.length === 0) skip();
     // An award follows a tender, so it has a history. The tool answers a
-    // publication without one, and any HTTP 400, with a plain sentence, so the
-    // count is what proves a history was read. One award in three is enough:
+    // publication without one with a plain sentence, so the count is what
+    // proves a history was read. One award in three is enough:
     // a single award can lack a history without the tool being broken.
     const answers: string[] = [];
-    for (const publicationId of awardPublicationIds) {
-      answers.push(await call("get_publication_history", { publicationId }));
+    for (const { projectId, publicationId } of awards) {
+      // For a project with lots, simap refuses the call without a lot ID.
+      const details = await call("get_tender_details", { projectId, publicationId });
+      const lotId = new RegExp(
+        `- Lot ID: (\\S+)\\n- Publication: .*\\n- Publication ID: ${publicationId}`
+      ).exec(details)?.[1];
+      answers.push(await call("get_publication_history", { publicationId, lotId }));
       if (/\d+ previous publication\(s\)/.test(answers.at(-1) ?? "")) return;
     }
     expect.fail(`no award had a history:\n${answers.join("\n")}`);

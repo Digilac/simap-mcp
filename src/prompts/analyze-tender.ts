@@ -86,7 +86,7 @@ Three to five bullet points summarising the opportunity, the main effort drivers
 export const TENDER_ANALYSIS_RULES = `- Never invent information. When a field is missing from the tool output, write "Not specified in the publication".
 - Quote amounts, dates and criteria exactly as published.
 - If the latest publication is a cancellation or an award, say so at the top of the analysis.
-- If a tool returns an error, report it and stop instead of guessing.`;
+- If a tool returns an error, follow what it says to fix the call. Otherwise report it and stop instead of guessing.`;
 
 /**
  * Builds the prompt text for analyze_tender. Exported for tests.
@@ -96,7 +96,7 @@ export function buildAnalyzeTenderPrompt(args: AnalyzeTenderArgs): string {
 
   const findTender = projectId
     ? `1. Call \`get_tender_details\` with \`projectId: "${projectId}"\` and \`lang: "${lang}"\`. Leave \`publicationId\` out: the tool then loads the latest publication.`
-    : `1. The input below is not a simap.ch tender link. Treat it as a project number or title: call \`search_tenders\` with it as \`search\` text (no date filter) to find the project. If several projects match, list them and ask me which one to analyze before going further. Then call \`get_tender_details\` with the project ID you found and \`lang: "${lang}"\`.
+    : `1. The input below is not a simap.ch tender link. Treat it as a project number or title: call \`search_tenders\` with it in double quotes as \`search\` text (no date filter) to find the project: without the quotes, simap returns tenders with any of the words. If nothing matches, search again with \`+\` before each distinctive word (\`+word1 +word2\`). If several projects match, list them and ask me which one to analyze before going further. Then call \`get_tender_details\` with the project ID you found and \`lang: "${lang}"\`.
 
    Input: ${args.url}`;
 
@@ -105,7 +105,7 @@ export function buildAnalyzeTenderPrompt(args: AnalyzeTenderArgs): string {
 ## Steps
 
 ${findTender}
-2. Call \`get_publication_history\` with the "Publication ID" shown in the output (under "Latest Publication", or under each lot for projects with lots; call it once per distinct ID) to check for corrections, cancellations or an award that change this tender.
+2. Call \`get_publication_history\` with the "Publication ID" shown in the output (under "Latest Publication") to check for corrections, cancellations or an award that change this tender. For a project with lots, each lot has its own history: call it for each lot you analyze, with the "Publication ID" and the "Lot ID" (as \`lotId\`) listed under that lot.
 3. Write the analysis below using only the data returned by these tools.
 
 ## Analysis

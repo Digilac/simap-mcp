@@ -29,6 +29,7 @@ export interface LotEntry {
   lotTitle?: Translation | null;
   publicationId: string;
   publicationDate: string;
+  pubType?: string | null;
 }
 
 /**
@@ -89,6 +90,7 @@ export interface ProjectHeader {
   processType?: string | null;
   latestPublication?: ProjectHeaderPublication | null;
   lots?: Array<{
+    id?: string | null;
     lotNumber: number;
     title?: Translation | null;
     latestPublication?: ProjectHeaderPublication | null;

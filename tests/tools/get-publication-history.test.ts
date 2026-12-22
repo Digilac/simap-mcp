@@ -96,7 +96,7 @@ describe("get_publication_history handler", () => {
     vi.restoreAllMocks();
   });
 
-  it("formats a past publication with its link on simap", async () => {
+  it("formats a past publication", async () => {
     answer(past());
 
     const { text, isError } = await callTool(client, "get_publication_history", {
@@ -113,16 +113,15 @@ describe("get_publication_history handler", () => {
         "- **Date:** 2024-01-15\n" +
         "- **Project Type:** service\n" +
         "- **Process:** open\n" +
-        `- **ID:** \`${PAST_ID}\`\n` +
-        `- **simap URL:** https://www.simap.ch/publications/${PAST_ID}\n\n` +
+        `- **ID:** \`${PAST_ID}\`\n\n` +
         "*Use get_tender_details with the publication ID to see full details.*"
     );
   });
 
   it("filters by lot when a lotId is given", async () => {
-    answer(past());
+    answer();
 
-    await callTool(client, "get_publication_history", {
+    const { text } = await callTool(client, "get_publication_history", {
       publicationId: PUBLICATION_ID,
       lotId: LOT_ID,
     });
@@ -130,6 +129,8 @@ describe("get_publication_history handler", () => {
     expect(requestedUrls(fetchMock)).toEqual([
       `${API}/publications/v1/publication/${PUBLICATION_ID}/past-publications?lotId=${LOT_ID}`,
     ]);
+    // The other lots may have a history: this answer is about one lot only.
+    expect(text).toBe("No previous publications found for this lot.");
   });
 
   it.each([
@@ -215,17 +216,31 @@ describe("get_publication_history handler", () => {
     expect(text).toBe("No previous publications found for this project.");
   });
 
-  it("treats simap's 400 as a publication without history, not an error", async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ message: "no history" }, 400));
+  // What simap answers for a project with lots when no lot is given.
+  const badRequest = { errorCode: "E0003", message: "Bad request!" };
+
+  it("asks for the lotId when simap refuses a call without one", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(badRequest, 400));
 
     const { text, isError } = await callTool(client, "get_publication_history", {
       publicationId: PUBLICATION_ID,
     });
 
-    expect(isError).toBe(false);
-    expect(text).toBe(
-      "No history available for this publication. This may indicate it is the first publication of the project."
-    );
+    expect(isError).toBe(true);
+    expect(text).toContain("simap needs a lotId");
+    expect(text).toContain('"Lot ID" that get_tender_details shows');
+  });
+
+  it("does not ask for a lotId that was given", async () => {
+    fetchMock.mockResolvedValue(jsonResponse(badRequest, 400));
+
+    const { text, isError } = await callTool(client, "get_publication_history", {
+      publicationId: PUBLICATION_ID,
+      lotId: LOT_ID,
+    });
+
+    expect(isError).toBe(true);
+    expect(text).toContain("simap rejected the request");
   });
 
   it("returns a readable error when the publication does not exist", async () => {

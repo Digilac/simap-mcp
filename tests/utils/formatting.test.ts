@@ -309,7 +309,10 @@ describe("formatProjectHeader", () => {
     expect(output).toContain(
       "- **Title:** MP 2025.04.774 - Profil sécurité système information"
     );
-    expect(output).toContain("#### Lot 1: Consultant en gouvernance de la sécurité SI");
+    expect(output).toContain(
+      "#### Lot 1: Consultant en gouvernance de la sécurité SI\n" +
+        "- Lot ID: 25b14e31-5fa8-4bd1-93f8-4135bb48a3ca\n"
+    );
     expect(output).toContain("#### Lot 2: Chef de projet en sécurité SI");
     expect(output).toContain("- Publication: 35033-02 (2026-10-06)");
     expect(output).not.toContain("undefined");
@@ -369,6 +372,7 @@ describe("formatProject", () => {
         "- **Project Number:** 24568\n" +
         "- **Publication Number:** 24568-01\n" +
         "- **Publication Date:** 2026-02-04\n" +
+        "- **Publication Type:** tender\n" +
         "- **Type:** service\n" +
         "- **Process:** open\n" +
         "- **Office:** Office fédéral\n" +
@@ -418,6 +422,7 @@ describe("formatProject", () => {
             lotTitle: { de: "Los Eins" },
             publicationId: "pub-1",
             publicationDate: "2026-02-04",
+            pubType: "award",
           },
           {
             lotId: "lot-2",
@@ -430,7 +435,9 @@ describe("formatProject", () => {
       }),
       "de"
     );
-    expect(output).toContain("\n### Lots (2)\n- Lot 1: Los Eins\n- Lot 2: Los Zwei\n");
+    expect(output).toContain(
+      "\n### Lots (2)\n- Lot 1: Los Eins (award)\n- Lot 2: Los Zwei\n"
+    );
   });
 
   it("omits the lots section for an empty list", () => {

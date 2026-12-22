@@ -203,7 +203,7 @@ Full parameter surface of the 14 MCP tools exposed to the client.
 
 | Parameter               | Type   | Description                                      |
 | ----------------------- | ------ | ------------------------------------------------ |
-| `search`                | string | Search text (min 3 characters)                   |
+| `search`                | string | Any word, `+required`, `"exact phrase"` (min 3)  |
 | `publicationFrom`       | date   | Start date (YYYY-MM-DD)                          |
 | `publicationUntil`      | date   | End date (YYYY-MM-DD)                            |
 | `projectSubTypes`       | array  | Project types (see below)                        |
@@ -335,7 +335,7 @@ No parameters required.
 | Parameter       | Type | Description                         |
 | --------------- | ---- | ----------------------------------- |
 | `publicationId` | uuid | Current publication ID              |
-| `lotId`         | uuid | Lot ID (optional, to filter by lot) |
+| `lotId`         | uuid | Lot ID (required if there are lots) |
 
 </details>
 
@@ -372,7 +372,7 @@ URI: `skill://simap-workflow/SKILL.md` (single file). Steps:
 1. Choose the filters: CPV / BKP codes (`search_*_codes`, `browse_*_tree`), cantons (`list_cantons`), buyer (institution ID from `list_institutions` or office ID from `search_proc_offices` → `issuedByOrganizations`), contract kind. NPK / OAG codes are explained as reading aids, since `search_tenders` cannot filter on them.
 2. Search with `search_tenders`, including the today-only (Europe/Zurich) default when no filter is given, and `lastItem` pagination (which must carry that date explicitly).
 3. Open the results with `get_tender_details` (one call per lot when needed).
-4. Check corrections, cancellations and awards with `get_publication_history`.
+4. Check corrections, cancellations and awards with `get_publication_history` (plus `lotId` for a project with lots).
 5. Analyze with the eight sections and rules shared with `analyze_tender`.
 
 </details>

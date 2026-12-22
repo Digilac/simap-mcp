@@ -69,6 +69,8 @@ describe("analyze_tender", () => {
     it("tells the model to search for the tender when the input is not a link", () => {
       const text = buildAnalyzeTenderPrompt({ url: "15744" });
       expect(text).toContain("call `search_tenders`");
+      // simap matches any of the words unless the text is quoted.
+      expect(text).toContain("in double quotes");
       expect(text).toContain("Input: 15744");
     });
 
@@ -76,6 +78,7 @@ describe("analyze_tender", () => {
       expect(buildAnalyzeTenderPrompt({ url: URL_FR })).toContain(
         "`get_publication_history`"
       );
+      expect(buildAnalyzeTenderPrompt({ url: URL_FR })).toContain('"Lot ID"');
     });
 
     it("lists every analysis section", () => {

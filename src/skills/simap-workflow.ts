@@ -38,24 +38,24 @@ The simap tools read Switzerland's public procurement platform, simap.ch. They a
 - **NPK and OAG codes.** \`search_npk_codes\`, \`browse_npk_tree\`, \`search_oag_codes\` and \`browse_oag_tree\` explain construction positions and object types. \`search_tenders\` has no filter for them: use them to read a tender, or to pick words for a \`search\` text.
 - **Region.** \`cantons\` takes two-letter codes such as \`BE\`, \`VD\`, \`GE\` or \`ZH\`. Call \`list_cantons\` when unsure.
 - **Buyer.** \`issuedByOrganizations\` takes an institution ID from \`list_institutions\` (every office of that institution) or a procurement office ID from \`search_proc_offices\` (that office only).
-- **Kind of contract.** \`projectSubTypes\` (construction, service, supply, competitions, studies and requests for information), \`processTypes\` (open, selective, invitation, direct, no_process) and \`pubTypes\` (tender, award_tender, correction, revocation and others).
+- **Kind of contract.** \`projectSubTypes\` (construction, service, supply, competitions, studies and requests for information), \`processTypes\` (open, selective, invitation, direct, no_process) and \`pubTypes\` (tender, award_tender, revocation and others).
 
 ## 2. Search
 
 Call \`search_tenders\` with these filters.
 
-- **Dates.** \`publicationFrom\` and \`publicationUntil\` (\`YYYY-MM-DD\`) filter on the date of the latest publication. With no filter at all, the tool only returns what was published today (Europe/Zurich). Any other filter turns that default off, so a search on a canton or a code alone covers every date. Set \`publicationFrom\` when the user wants recent publications. A recent publication can be an award, and an older call for tenders can still be open: for open calls, add \`pubTypes: ["tender", "correction"]\` (the filter applies to the latest publication, and a corrected call's latest publication is the correction), then check the deadline and status in the details and the history.
-- **Text.** \`search\` needs at least 3 characters.
+- **Dates.** \`publicationFrom\` and \`publicationUntil\` (\`YYYY-MM-DD\`) filter on the date of the latest publication. With no filter at all, the tool only returns what was published today (Europe/Zurich). Any other filter turns that default off, so a search on a canton or a code alone covers every date. Set \`publicationFrom\` when the user wants recent publications. A recent publication can be an award, and an older call for tenders can still be open: for open calls, add \`pubTypes: ["tender"]\` (the filter applies to the latest publication, and a corrected call is still a \`tender\`), then check the deadline and status in the details and the history.
+- **Text.** \`search\` needs at least 3 characters. simap returns the tenders that contain any of the words, newest first. Put \`+\` before each word to require them all (\`+school +roof\`), or double quotes around an exact phrase such as a title.
 - **Language.** \`lang\` (\`de\`, \`fr\`, \`it\`, \`en\`; default \`en\`) picks the language of titles. Use the user's language.
 - **Pages.** When the output ends with "More results available", call again with the same filters and the \`lastItem\` it gives. If the first call had no filter, pass the date it covered (today in Europe/Zurich, \`YYYY-MM-DD\`) as \`publicationFrom\` on every next page, and keep that same date even if midnight passes while paging: \`lastItem\` counts as a filter and would turn the today-only default off.
 
 ## 3. Open the results
 
-Call \`get_tender_details\` with the "Project ID" of each result worth a closer look. Leave \`publicationId\` out to get the latest publication. For a project with lots, that is the most recently published lot: to read another lot, call again with the "Publication ID" listed under it. Set \`fullRaw\` only when the structured fields are not enough.
+Call \`get_tender_details\` with the "Project ID" of each result worth a closer look. The "Publication Type" in the results tells a call for tenders from an award or an abandonment; for a project with lots, each lot shows its own. Leave \`publicationId\` out to get the latest publication. For a project with lots, that is the most recently published lot: to read another lot, call again with the "Publication ID" listed under it. Set \`fullRaw\` only when the structured fields are not enough.
 
 ## 4. Check the history
 
-Call \`get_publication_history\` with the "Publication ID" from the details (under "Latest Publication", or under each lot; once per distinct ID). It shows corrections, cancellations and awards that change the tender.
+Call \`get_publication_history\` with the "Publication ID" from the details (under "Latest Publication"). For a project with lots, each lot has its own history: call it for each lot you look at, with the "Publication ID" and the "Lot ID" (as \`lotId\`) listed under that lot. It shows corrections, cancellations and awards that change the tender.
 
 ## 5. Analyze a tender
 
