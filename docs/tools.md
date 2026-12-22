@@ -100,7 +100,7 @@ It takes the same filters as `search_tenders` (`search`, `publicationFrom`, `pub
 | `limit`   | integer | Maximum number of projects to return, 1–20 (default: `10`) |
 
 - The server reads awards one by one, up to 29 per call. When it stops early, `lastItem` goes on from the last project shown.
-- A project with lots has one award per lot. Up to 10 are shown, newest first; lots awarded before `publicationFrom` are left out. The output says how many are missing.
+- A project with lots has one award per lot. The awards of up to 10 lots are detailed, newest first; lots awarded before `publicationFrom` are left out. The output says how many are missing.
 - `search` looks at the tender, not at the name of the winner.
 - A price is shown as published. It can be missing (the law lets a buyer keep it back), be a range, or be a unit price that the note explains.
 - In a competition or a study contract, the list can hold every ranked participant, and the amounts can be prizes or compensation.

@@ -96,12 +96,13 @@ function selectAwards(
     .sort((a, b) => (b.publicationDate ?? "").localeCompare(a.publicationDate ?? ""));
 
   // One publication can award several lots: it is read once.
-  const lotsById = new Map<string, Lot[]>();
+  const awards: Award[] = [];
   for (const lot of inPeriod.slice(0, MAX_LOTS)) {
-    const id = lot.publicationId ?? "";
-    lotsById.set(id, [...(lotsById.get(id) ?? []), lot]);
+    const publicationId = lot.publicationId ?? "";
+    const same = awards.find((award) => award.publicationId === publicationId);
+    if (publicationId && same) same.lots.push(lot);
+    else awards.push({ publicationId, lots: [lot] });
   }
-  const awards = [...lotsById].map(([publicationId, lots]) => ({ publicationId, lots }));
   if (awards.length === 0) {
     awards.push({ publicationId: project.publicationId, lots: [] });
   }
@@ -145,7 +146,7 @@ function formatLeftOut({ olderLots, extraLots }: ProjectAwards, from?: string): 
     extraLots > 0 && `${extraLots} beyond the ${MAX_LOTS} shown per project`,
   ].filter(Boolean);
   if (parts.length === 0) return "";
-  return `\n*Awarded lots not shown: ${parts.join(", ")}. get_tender_details lists them with their Publication ID.*\n`;
+  return `\n*Awards not detailed here, by lot: ${parts.join(", ")}. get_tender_details lists every lot with its Publication ID.*\n`;
 }
 
 /**

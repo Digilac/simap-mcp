@@ -14,6 +14,13 @@ import { PublicationDetailsSchema } from "../types/schemas.js";
 /** Requests in flight at once, so that one tool call is not a burst on simap. */
 const CONCURRENT_READS = 5;
 
+/**
+ * How long one tool call spends on reads, the wait for the rate limiter
+ * included. MCP clients commonly give up on a call after 60 seconds, and would
+ * then lose the search results too.
+ */
+const TIME_BUDGET_MS = 30_000;
+
 export interface PublicationRef {
   projectId: string;
   publicationId: string;
@@ -37,7 +44,7 @@ async function readPublication(ref: PublicationRef): Promise<PublicationDetails>
 
 /**
  * Returns the details of each publication, in the order given. One that cannot
- * be read is logged and comes back undefined: the search result it belongs to,
+ * be read, or not in time, is logged and comes back undefined: the search result it belongs to,
  * and the token of the next page, are still worth showing.
  */
 export async function readPublications(
@@ -46,9 +53,10 @@ export async function readPublications(
 ): Promise<(PublicationDetails | undefined)[]> {
   const results: (PublicationDetails | undefined)[] = refs.map(() => undefined);
   let next = 0;
+  let timeIsUp = false;
 
   async function readNext(): Promise<void> {
-    while (next < refs.length) {
+    while (!timeIsUp && next < refs.length) {
       const index = next++;
       try {
         results[index] = await readPublication(refs[index]);
@@ -58,6 +66,18 @@ export async function readPublications(
     }
   }
 
-  await Promise.all(Array.from({ length: CONCURRENT_READS }, readNext));
-  return results;
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    Promise.all(Array.from({ length: CONCURRENT_READS }, readNext)),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        timeIsUp = true;
+        console.error(`${toolName}: stopped reading publications, out of time`);
+        resolve();
+      }, TIME_BUDGET_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  // A copy: a read still in flight must not change what was returned.
+  return [...results];
 }

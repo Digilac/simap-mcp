@@ -225,7 +225,7 @@ describe("search_awards handler", () => {
     expect(text).toContain(
       `### Award — Lot 1: Los 1\n- **Publication ID:** ${uuid(2001)}\n- **Publication Date:** 2026-11-02\n`
     );
-    expect(text).not.toContain("not shown");
+    expect(text).not.toContain("not detailed");
   });
 
   it("reads one publication once when it awards several lots", async () => {
@@ -247,7 +247,7 @@ describe("search_awards handler", () => {
 
     expect(readIds()).toEqual([uuid(2001)]);
     expect(text).toContain(
-      "*Awarded lots not shown: 1 published before 2026-12-01. get_tender_details lists them with their Publication ID.*"
+      "*Awards not detailed here, by lot: 1 published before 2026-12-01. get_tender_details lists every lot with its Publication ID.*"
     );
   });
 
@@ -257,7 +257,9 @@ describe("search_awards handler", () => {
     const { text } = await callTool(client, "search_awards");
 
     expect(readIds()).toHaveLength(10);
-    expect(text).toContain("*Awarded lots not shown: 2 beyond the 10 shown per project.");
+    expect(text).toContain(
+      "*Awards not detailed here, by lot: 2 beyond the 10 shown per project."
+    );
   });
 
   it("counts lots, not publications, when several lots share one", async () => {
@@ -268,7 +270,9 @@ describe("search_awards handler", () => {
 
     expect(readIds()).toEqual([uuid(2001)]);
     expect(text).toContain("; Lot 10: Los 10\n");
-    expect(text).toContain("*Awarded lots not shown: 1 beyond the 10 shown per project.");
+    expect(text).toContain(
+      "*Awards not detailed here, by lot: 1 beyond the 10 shown per project."
+    );
   });
 
   it("shows an awarded lot that comes without a date or a publication ID", async () => {
@@ -278,6 +282,7 @@ describe("search_awards handler", () => {
           lot(1),
           lot(2, { publicationDate: null }),
           lot(3, { publicationId: null }),
+          lot(4, { publicationId: null, publicationDate: "2026-12-02" }),
         ],
       }),
     ]);
@@ -290,7 +295,11 @@ describe("search_awards handler", () => {
     expect(text).toMatch(
       /### Award — Lot 3: Los 3\n- \*\*Publication Date:\*\* 2026-12-04\n\*The details/
     );
-    expect(text).not.toContain("not shown");
+    // Two lots without an ID are two awards, not one.
+    expect(text).toMatch(
+      /### Award — Lot 4: Los 4\n- \*\*Publication Date:\*\* 2026-12-02\n\*The details/
+    );
+    expect(text).not.toContain("not detailed");
   });
 
   it("goes on after the last project shown when `limit` cuts a page", async () => {

@@ -208,6 +208,7 @@ If no filter is provided, `publicationFrom` defaults to today's date so the API 
 simap's search says neither who won an award nor when a call closes. `search_awards` and `search_tenders` with `openOnly` therefore read the details of each result through `readPublications()` (`src/tools/publication-reads.ts`):
 
 - Five requests at most run at once. `search_awards` reads at most 29 publications per call, so that two full calls fit in the 60 requests per minute of the rate limiter; `openOnly` reads one page of results, 20 on simap.
+- Reading stops after 30 seconds, the wait for the rate limiter included, because MCP clients commonly give up on a call after 60. What was not read in time is reported like a publication that cannot be read. Up to five requests already under way can still finish, unused.
 - The IDs come from simap's answer, so they must be UUIDs before they go into a URL path.
 - A publication that cannot be read is reported in its own entry. The call does not fail, even when none can be read: the search results and the token of the next page are still given.
 
