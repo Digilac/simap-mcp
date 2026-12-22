@@ -136,7 +136,7 @@ Find codes by keyword or number.
 
 | Parameter | Type   | Description                                      |
 | --------- | ------ | ------------------------------------------------ |
-| `query`   | string | Search term (keyword or code prefix)             |
+| `query`   | string | Keyword (min 3 characters) or code prefix        |
 | `lang`    | string | Language: `de`, `fr`, `it`, `en` (default: `en`) |
 
 ### `browse_cpv_tree`, `browse_bkp_tree`, `browse_npk_tree`, `browse_oag_tree`

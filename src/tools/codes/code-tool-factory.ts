@@ -65,11 +65,13 @@ export function defineSearchCodesTool(config: SearchCodesToolConfig) {
   const name = `search_${acronym.toLowerCase()}_codes`;
 
   const inputSchema = z.object({
-    // simap answers a shorter text with HTTP 400, but accepts any code prefix.
+    // simap answers a shorter text with HTTP 400, but accepts any code prefix
+    // (without a space before it).
     query: z
       .string()
+      .trim()
       .regex(
-        /^\s*(\d|\S.+\S)/,
+        /^(\d|[\s\S]{3})/,
         "Must be at least 3 characters, or start with a digit to search by code"
       )
       .max(500)

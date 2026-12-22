@@ -192,8 +192,10 @@ describe.each(SYSTEMS)("$name code tools", (system) => {
       expect(fetchMock).not.toHaveBeenCalled();
 
       fetchMock.mockImplementation(async () => jsonResponse({ codes: [] }));
-      expect((await call(searchTool, { query: "7" })).isError).toBe(false);
-      expect((await call(searchTool, { query: "eau" })).isError).toBe(false);
+      for (const query of [" 7", "eau", "a\nb"]) {
+        expect((await call(searchTool, { query })).isError, query).toBe(false);
+      }
+      expect(String(fetchMock.mock.calls[0]?.[0])).toContain("query=7&");
     });
 
     it("rejects an empty query without calling simap", async () => {
