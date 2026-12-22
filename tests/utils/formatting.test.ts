@@ -708,6 +708,12 @@ describe("plainText", () => {
     expect(link("https://x.ch/docs", "x.ch/docs-old")).toBe(
       "Siehe x.ch/docs-old (https://x.ch/docs)."
     );
+    expect(link("https://x.ch/", "https://x.ch/")).toBe("Siehe https://x.ch/.");
+    for (const other of ["https://x.ch/docs", "http://x.ch/docs/"]) {
+      expect(link("https://x.ch/docs/", other)).toBe(
+        `Siehe ${other} (https://x.ch/docs/).`
+      );
+    }
     expect(link("https://x.ch", '<span title="x.ch">hier</span>')).toBe(
       "Siehe hier (https://x.ch)."
     );

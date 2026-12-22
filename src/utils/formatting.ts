@@ -128,9 +128,9 @@ function linkAddress(tag: string): string {
   return "";
 }
 
-/** An address as a text usually shows it: no `https://`, no final slash. */
-function bareAddress(address: string): string {
-  return address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+/** `https://x.ch/` is `https://x.ch`. After a path, a final slash matters. */
+function withoutRootSlash(address: string): string {
+  return address.replace(/^((?:https?:\/\/)?[^/]+)\/$/i, "$1");
 }
 
 /**
@@ -157,9 +157,13 @@ export function plainText(value: unknown, lang: Language): string {
         // An address the text already shows is not repeated.
         const { address, start } = link;
         link = { address: "", start: 0 };
-        const shown = plainText(text.slice(start, at), lang).split(" ").map(bareAddress);
-        const isShown = shown.includes(bareAddress(plainText(address, lang)));
-        return isShown ? "" : ` (${address})`;
+        const words = plainText(text.slice(start, at), lang).split(" ");
+        const shown = words.map(withoutRootSlash);
+        const target = withoutRootSlash(plainText(address, lang));
+        return shown.includes(target) ||
+          shown.includes(target.replace(/^https?:\/\//i, ""))
+          ? ""
+          : ` (${address})`;
       }
       if (INLINE_TAG.test(tag)) return "";
       return tag.toLowerCase() === "li" && !closing ? " • " : " ";
@@ -172,7 +176,7 @@ export function plainText(value: unknown, lang: Language): string {
  * A Markdown marker that would open a heading, a list, a quote, a rule, a code
  * block or a bold label. `#1 AG` and `+GF+` are plain names, not markers.
  */
-const LEADING_MARKER = /^(?:[*_]+|>|[#+-]+(?=\s|$)|-{3,}|`{3,}|~{3,})/;
+const LEADING_MARKER = /^(?:[*_]+|>|[#+-]+(?=\s|$)|`{3,}|~{3,})/;
 
 /** A list item that starts with text from simap, its leading marker escaped. */
 function listItem(text: string, indent = ""): string {
