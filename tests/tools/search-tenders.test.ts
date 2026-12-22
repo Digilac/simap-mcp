@@ -98,7 +98,7 @@ describe("search_tenders schema validation", () => {
     });
 
     it("should reject pubTypes exceeding max length", () => {
-      const types = Array.from({ length: 14 }, () => "tender");
+      const types = Array.from({ length: 15 }, () => "tender");
       const result = schema.safeParse({ pubTypes: types });
       expect(result.success).toBe(false);
     });
@@ -446,10 +446,10 @@ describe("search_tenders handler", () => {
     expect(text).toContain("- **Location:** Bern, BE\n");
     expect(text.match(/\n---\n/g)).toHaveLength(2);
     // No lastItem: this is the last page.
-    expect(text).not.toContain("More results available");
+    expect(text).not.toContain("more results");
   });
 
-  it("gives the token for the next page when simap has more results", async () => {
+  it("gives the token for the next page after a full page, which can be the last", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         projects: [project(), project()],
@@ -460,7 +460,7 @@ describe("search_tenders handler", () => {
     const { text } = await callTool(client, "search_tenders", { search: "Informatik" });
 
     expect(text).toContain(
-      '\n*Page of 2 results (2 per page). More results available. Use lastItem: "20260204|24568" to retrieve the next page.*'
+      '\n*Page of 2 results (2 per page). There may be more results. Use lastItem: "20260204|24568" to retrieve the next page.*'
     );
   });
 
@@ -489,7 +489,7 @@ describe("search_tenders handler", () => {
     const { text } = await callTool(client, "search_tenders", { search: "Informatik" });
 
     expect(text).toContain("**1 result(s)**");
-    expect(text).not.toContain("More results available");
+    expect(text).not.toContain("more results");
   });
 
   it("says that the last page was reached when the next one is empty", async () => {
@@ -503,7 +503,7 @@ describe("search_tenders handler", () => {
     });
 
     expect(isError).toBe(false);
-    expect(text).toBe("No more results: the previous page was the last one.");
+    expect(text).toBe("No results after this lastItem: the last page was reached.");
   });
 
   it("rejects a mistyped filter without calling simap", async () => {

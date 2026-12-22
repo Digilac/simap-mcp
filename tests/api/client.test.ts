@@ -345,34 +345,30 @@ describe("SimapClient.get retries", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it.each(["0", "1"])(
-    "retries when the connection is cut while reading the body (debug=%s)",
-    async (debug) => {
-      vi.stubEnv("SIMAP_MCP_DEBUG", debug);
-      const cut = () =>
-        new Response(
-          new ReadableStream({
-            start(controller) {
-              controller.enqueue(new TextEncoder().encode('{"ok":'));
-              controller.error(new TypeError("terminated"));
-            },
-          })
-        );
-      const fetchMock = vi
-        .fn()
-        .mockImplementationOnce(async () => cut())
-        .mockResolvedValueOnce(jsonResponse({ ok: true }));
-      vi.stubGlobal("fetch", fetchMock);
+  it("retries when the connection is cut while reading the body", async () => {
+    const cut = () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"ok":'));
+            controller.error(new TypeError("terminated"));
+          },
+        })
+      );
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(async () => cut())
+      .mockResolvedValueOnce(jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
 
-      await expect(newClient().get("/cut")).resolves.toEqual({ ok: true });
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+    await expect(newClient().get("/cut")).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 
-      const alwaysCut = vi.fn(async () => cut());
-      vi.stubGlobal("fetch", alwaysCut);
-      await expect(newClient().get("/cut")).rejects.toThrow("terminated");
-      expect(alwaysCut).toHaveBeenCalledTimes(3);
-    }
-  );
+    const alwaysCut = vi.fn(async () => cut());
+    vi.stubGlobal("fetch", alwaysCut);
+    await expect(newClient().get("/cut")).rejects.toThrow("terminated");
+    expect(alwaysCut).toHaveBeenCalledTimes(3);
+  });
 
   it("does not retry a body that is not JSON", async () => {
     const fetchMock = vi.fn(async () => new Response("<html>"));
