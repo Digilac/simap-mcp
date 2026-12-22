@@ -102,7 +102,7 @@ What the data does not tell, and what to look at before bidding.`,
 
   return `Prepare a briefing on a Swiss public buyer from its publications on simap.ch, for a company that may bid for its contracts.
 
-Write it in the language of our conversation or, if this is its first message, in ${firstMessageLanguage}. Pass that language as \`lang\` to the tools that take it.
+Write it in the language of our conversation or, if this is its first message, in ${firstMessageLanguage}. Pass that language as \`lang\` to every tool except \`search_proc_offices\`, which has none.
 
 ## Steps
 

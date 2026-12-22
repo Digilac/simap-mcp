@@ -52,6 +52,8 @@ describe("brief_buyer", () => {
     it("answers in the language of the link when nothing else tells it", () => {
       expect(byLink).toContain("if this is its first message, in French.");
       expect(byName).toContain("in the language of the buyer's name.");
+      // An unknown argument is an error: that tool has no `lang`.
+      expect(byName).toContain("every tool except `search_proc_offices`");
     });
 
     it("looks at everything unless a focus is given", () => {
