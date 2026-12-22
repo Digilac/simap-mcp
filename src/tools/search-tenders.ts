@@ -95,9 +95,10 @@ async function handler(params: SearchTendersInput) {
     });
 
     if (data.projects.length === 0) {
-      return params.lastItem
+      const message = params.lastItem
         ? "No results after this lastItem: the last page was reached."
         : "No tenders found matching these criteria.";
+      return `${message}\n\n${formatDomains(params.domains)}`.trimEnd();
     }
 
     // simap sends a token with every page that has results, the last one too: a
@@ -128,7 +129,7 @@ async function handler(params: SearchTendersInput) {
         : "";
 
     if (entries.length === 0) {
-      return `No open calls on this page.\n\n${leftOut}${nextPage}`.trimEnd();
+      return `No open calls on this page.\n\n${formatDomains(params.domains)}${leftOut}${nextPage}`.trimEnd();
     }
 
     const result =

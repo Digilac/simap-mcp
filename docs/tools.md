@@ -22,7 +22,7 @@ Search public tenders. All parameters are optional. With no filter at all, it re
 | `processTypes`          | array   | [Process types](#process-types)                  |
 | `pubTypes`              | array   | [Publication types](#publication-types)          |
 | `openOnly`              | boolean | [Only calls still open](#open-calls-only)        |
-| `domains`               | array   | [Lines of business](#domains)                    |
+| `domains`               | array   | [Lines of business](#domains), 10 at most        |
 | `cpvCodes`              | array   | CPV codes (8 digits, e.g., `72000000`)           |
 | `bkpCodes`              | array   | BKP construction codes (e.g., `211`)             |
 | `issuedByOrganizations` | array   | UUIDs of issuing organizations                   |
@@ -92,7 +92,7 @@ AG, AI, AR, BE, BL, BS, FR, GE, GL, GR, JU, LU, NE, NW, OW, SG, SH, SO, SZ, TG, 
 
 #### Domains
 
-A domain is a line of business: `hvac`, `it`, `cleaning`, `architecture` and others. [`list_domains`](#list_domains) lists them all. simap has no such filter, so the server sends the CPV and BKP codes that buyers use for that line of business, and a list of results names them.
+A domain is a line of business: `hvac`, `it`, `cleaning`, `architecture` and others. [`list_domains`](#list_domains) lists them all. simap has no such filter, so the server sends the CPV and BKP codes that buyers use for that line of business, and the answer names them.
 
 - A tender needs one of the codes, not all of them. Several domains add up, and so do `cpvCodes` and `bkpCodes` given with them: each one widens the search.
 - The other filters (canton, date, project type, text) still narrow it.

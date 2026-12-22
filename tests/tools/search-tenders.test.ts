@@ -663,10 +663,13 @@ describe("search_tenders handler", () => {
 
       const { text, isError } = await callTool(client, "search_tenders", {
         openOnly: true,
+        domains: ["waste"],
       });
 
       expect(isError).toBe(false);
-      expect(text).toMatch(/^No open calls on this page\./);
+      expect(text).toMatch(
+        /^No open calls on this page\.\n\n\*Domains, as grouped by simap-mcp: waste = CPV 90500000\.\*\n\n\*Left out/
+      );
       expect(text).toContain("*Left out of this page: 1 whose deadline has passed.*");
       expect(text).toContain('Use lastItem: "20260204|24568"');
     });

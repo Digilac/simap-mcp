@@ -170,9 +170,10 @@ async function handler(params: SearchAwardsInput) {
     );
 
     if (projects.length === 0) {
-      return params.lastItem
+      const message = params.lastItem
         ? "No results after this lastItem: the last page was reached."
         : "No awards found matching these criteria.";
+      return `${message}\n\n${formatDomains(params.domains)}`.trimEnd();
     }
 
     const selected = selectProjects(projects, params);

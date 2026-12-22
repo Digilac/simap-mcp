@@ -31,7 +31,8 @@ const cpvPrefix = (code: string) => code.replace(/0+$/, "").padEnd(2, "0");
 describe("domain table", () => {
   it.each(entries)("%s: has codes in the format of the filters", (id, domain) => {
     expect(id).toMatch(/^[a-z]+(_[a-z]+)*$/);
-    expect(domain.cpvCodes.length + domain.bkpCodes.length).toBeGreaterThan(0);
+    // Supplies and services have no BKP code, so every domain needs a CPV code.
+    expect(domain.cpvCodes.length).toBeGreaterThan(0);
     const { cpvCodes, bkpCodes } = searchFilterFields;
     expect(cpvCodes.safeParse(domain.cpvCodes).success).toBe(true);
     expect(bkpCodes.safeParse(domain.bkpCodes).success).toBe(true);
@@ -72,7 +73,7 @@ describe("domains filter", () => {
   it("sends the codes of a domain", () => {
     expect(buildTenderSearchQuery({ lang: "en", domains: ["hvac"] })).toEqual({
       cpvCodes: ["45331000"],
-      bkpCodes: ["24"],
+      bkpCodes: ["24", "34"],
     });
     // No BKP code: the filter is left out, not sent empty.
     expect(buildTenderSearchQuery({ lang: "en", domains: ["waste"] })).toEqual({
@@ -88,7 +89,7 @@ describe("domains filter", () => {
       bkpCodes: ["23"],
     });
     expect(query.cpvCodes).toEqual(["72000000", "45331000", "45332000"]);
-    expect(query.bkpCodes).toEqual(["23", "24", "25"]);
+    expect(query.bkpCodes).toEqual(["23", "24", "34", "25", "35"]);
   });
 
   it("accepts known domains only, 10 at most", () => {
@@ -100,7 +101,7 @@ describe("domains filter", () => {
 
   it("names the codes, once per domain", () => {
     expect(formatDomains(["hvac", "waste", "hvac"])).toBe(
-      "*Domains, as grouped by simap-mcp: hvac = CPV 45331000, BKP 24; waste = CPV 90500000.*\n\n"
+      "*Domains, as grouped by simap-mcp: hvac = CPV 45331000, BKP 24 34; waste = CPV 90500000.*\n\n"
     );
     expect(formatDomains()).toBe("");
     expect(domainCodes([])).toEqual({ cpvCodes: [], bkpCodes: [] });
@@ -146,12 +147,32 @@ describe("tools", () => {
     expect(isError).toBe(false);
     const { searchParams } = new URL(requestedUrls(fetchMock)[0]);
     expect(searchParams.getAll("cpvCodes")).toEqual(["45331000"]);
-    expect(searchParams.getAll("bkpCodes")).toEqual(["24"]);
+    expect(searchParams.getAll("bkpCodes")).toEqual(["24", "34"]);
     expect(searchParams.has("domains")).toBe(false);
     // A domain is a filter: the search is not limited to today.
     expect(searchParams.has("newestPublicationFrom")).toBe(false);
     expect(text).toContain(
-      "**1 result(s)**\n\n*Domains, as grouped by simap-mcp: hvac = CPV 45331000, BKP 24.*\n\n## Lüftung\n"
+      "**1 result(s)**\n\n*Domains, as grouped by simap-mcp: hvac = CPV 45331000, BKP 24 34.*\n\n## Lüftung\n"
+    );
+  });
+
+  it.each([
+    ["search_tenders", {}, "No tenders found matching these criteria."],
+    ["search_awards", {}, "No awards found matching these criteria."],
+    [
+      "search_tenders",
+      { lastItem: "20261204|1" },
+      "No results after this lastItem: the last page was reached.",
+    ],
+  ])("%s names the codes when nothing is found (%j)", async (tool, args, message) => {
+    fetchMock.mockImplementation(async () =>
+      jsonResponse({ projects: [], pagination: {} })
+    );
+
+    const { text } = await callTool(client, tool, { ...args, domains: ["hvac"] });
+
+    expect(text).toBe(
+      `${message}\n\n*Domains, as grouped by simap-mcp: hvac = CPV 45331000, BKP 24 34.*`
     );
   });
 

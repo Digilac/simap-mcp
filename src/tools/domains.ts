@@ -8,6 +8,8 @@
  * - CPV and BKP codes add up: a tender needs one of them, not one of each.
  *   Buyers of construction work often give the broad CPV `45000000` and put the
  *   trade in the BKP code, so construction trades need both.
+ * - BKP has the building services twice: in group 2 for the building itself, in
+ *   group 3 for the equipment of its users (`24` and `34` for heating).
  * - simap ignores a code that does not exist. `tests/live/` checks each one.
  *
  * To keep a domain narrow, give it the codes of its trade and not those of the
@@ -61,7 +63,7 @@ export const DOMAINS = {
       it: "Impresario costruttore, muratura, calcestruzzo, ponteggi",
       en: "Masonry, concrete, structural works, scaffolding",
     },
-    ["45262100", "45262300", "45262500"],
+    ["45223220", "45223500", "45262100", "45262300", "45262500"],
     ["211"]
   ),
   timber_construction: domain(
@@ -79,9 +81,9 @@ export const DOMAINS = {
       de: "Stahlbau, Metallbau, Schlosserarbeiten",
       fr: "Charpente métallique, serrurerie, ouvrages métalliques",
       it: "Costruzione in acciaio, opere da fabbro, metalcostruzione",
-      en: "Steel construction, metalwork, locksmith work",
+      en: "Steel construction, metalwork, ironwork",
     },
-    ["45262400", "45421160"],
+    ["45223100", "45223210", "45262400", "45262670", "45421160"],
     ["213", "272"]
   ),
   roofing: domain(
@@ -101,7 +103,7 @@ export const DOMAINS = {
       it: "Facciate, intonaco esterno, cappotto termico",
       en: "Facades, external render, external insulation",
     },
-    ["45443000"],
+    ["45262650", "45443000"],
     ["215", "226"]
   ),
   insulation_waterproofing: domain(
@@ -111,17 +113,17 @@ export const DOMAINS = {
       it: "Isolamento, impermeabilizzazione, protezione antincendio passiva",
       en: "Insulation, waterproofing, passive fire protection",
     },
-    ["45320000"],
+    ["45261420", "45320000", "45343100"],
     ["225"]
   ),
   windows_doors: domain(
     {
       de: "Fenster, Aussentüren, Tore, Storen",
-      fr: "Fenêtres, portes extérieures, stores",
+      fr: "Fenêtres, portes extérieures, portails, stores",
       it: "Finestre, porte esterne, portoni, tende da sole",
       en: "Windows, external doors, gates, blinds",
     },
-    ["45421110", "45421130"],
+    ["45421110", "45421130", "45421142", "45421143", "45421144", "45421145", "45421148"],
     ["221", "228"]
   ),
   joinery: domain(
@@ -151,7 +153,7 @@ export const DOMAINS = {
       it: "Pavimenti, betoncini, piastrelle, rivestimenti",
       en: "Flooring, screeds, tiling, wall coverings",
     },
-    ["45430000"],
+    ["45262320", "45430000"],
     ["281", "282"]
   ),
   electrical: domain(
@@ -162,7 +164,7 @@ export const DOMAINS = {
       en: "Electrical installations, lighting, photovoltaics",
     },
     ["45310000"],
-    ["23"]
+    ["23", "33"]
   ),
   hvac: domain(
     {
@@ -172,7 +174,7 @@ export const DOMAINS = {
       en: "Heating, ventilation, air conditioning (HVAC), building automation",
     },
     ["45331000"],
-    ["24"]
+    ["24", "34"]
   ),
   plumbing: domain(
     {
@@ -182,7 +184,7 @@ export const DOMAINS = {
       en: "Plumbing, sanitary installations, kitchens",
     },
     ["45332000"],
-    ["25"]
+    ["25", "35"]
   ),
   elevators: domain(
     {
@@ -192,7 +194,7 @@ export const DOMAINS = {
       en: "Elevators, goods lifts, escalators",
     },
     ["42416000", "45313000", "50750000"],
-    ["26"]
+    ["26", "361", "362"]
   ),
   landscaping: domain(
     {
@@ -221,7 +223,7 @@ export const DOMAINS = {
       it: "Acqua potabile, acque reflue, canalizzazioni, IDA",
       en: "Drinking water, wastewater, sewers, treatment plants",
     },
-    ["45232150", "45232400", "45252000", "90400000"]
+    ["45231300", "45232150", "45232400", "45252100", "45252200", "90400000"]
   ),
   railway: domain(
     {
@@ -260,7 +262,7 @@ export const DOMAINS = {
       it: "Misurazioni, geologia, geotecnica, geodati",
       en: "Surveying, geology, geotechnics, geodata",
     },
-    ["71350000"]
+    ["71351000", "71352000", "71353000", "71354000", "71355000"]
   ),
   urban_landscape_planning: domain(
     {
