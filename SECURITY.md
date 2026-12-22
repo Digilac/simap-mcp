@@ -36,7 +36,7 @@ Relevant concerns include:
 
 A change that breaks one of these is a security change, whatever its size:
 
-1. **stdio only.** The server never opens a network listener.
+1. **stdio only.** The server never opens a network listener. FastMCP, which it is built on, can start an unauthenticated HTTP listener when `MCP_TRANSPORT` is set. `startServer()` forces `stdio` and logs a warning instead, so that variable and FastMCP's other HTTP variables (`MCP_PORT`, `PORT`, `MCP_HOST`, `MCP_PATH`) have no effect.
 2. **One outbound target.** Every request is an HTTPS `GET` that starts at `https://www.simap.ch/api`. No tool argument or environment variable can change that address. Redirects are followed, so simap.ch itself can send a request elsewhere (a [known limit](./docs/security/threat-model.md#known-limits-and-accepted-risks)).
 3. **No credentials.** It reads, stores and sends no API key, token or password.
 4. **No local side effects.** It writes no file and starts no process. The only file it reads is its own `package.json`.
@@ -67,24 +67,19 @@ The server publishes one Skill (`simap-workflow`) through the MCP Skills extensi
 - Only those two URIs resolve. Any other URI, including `..` and percent-encoded traversal attempts, is answered with "Resource not found".
 - Its text is instructions for the model, written by this project and reviewed like the `analyze_tender` prompt it shares its analysis with. Like the prompt, it only describes how to use the read-only tools.
 
-## Best Practices for Users
+## Running It Safely
 
-- Keep the package updated to the latest version
-- Run the server in a sandboxed environment when possible
-- Review tool outputs before acting on them
-
-## Production Deployment Guidance
-
-- **Keep `SIMAP_MCP_DEBUG` unset (or set to an empty value) in production.** Debug mode logs the full request URL, including user-supplied search terms and filter values, to stderr. In most MCP hosts these stderr logs are captured and retained, so enabling debug in production effectively persists user queries.
-- The server does not require any secrets, tokens, or API keys. Do not configure any — if you see an example asking you to set one, it is likely a phishing attempt.
-- stdout is reserved for the MCP JSON-RPC protocol; never redirect it into log files.
-- **The server is stdio-only and never opens a network listener.** It is built on FastMCP, whose `run()` honours an `MCP_TRANSPORT` environment variable that could otherwise switch it to an unauthenticated HTTP listener. `startServer()` explicitly forces `transport: "stdio"` and overrides any other `MCP_TRANSPORT` value (logging a warning to stderr), so a stray variable in the host environment cannot expose the server over HTTP. FastMCP's HTTP-related variables (`MCP_PORT`, `PORT`, `MCP_HOST`, `MCP_PATH`) are therefore without effect.
+- Keep the package updated, and run it in a sandbox when you can.
+- Review tool outputs before acting on them.
+- Do not configure any secret, token or API key: the server needs none. An example that asks for one is likely a phishing attempt.
+- Leave `SIMAP_MCP_DEBUG` unset outside local troubleshooting (see [Debug Mode](#debug-mode)).
+- Do not redirect stdout to a log file: it carries the MCP protocol.
 
 ## Debug Mode
 
-The `SIMAP_MCP_DEBUG` environment variable, when set to `1` or `true`, switches the HTTP client to verbose stderr logging:
+Setting `SIMAP_MCP_DEBUG` to `1` or `true` makes the HTTP client log more to stderr:
 
 - Full outbound URL (with all query parameters)
 - Response status, byte size, and request duration
 
-This is intended for local troubleshooting only. It is off by default precisely because the extra payload can contain user-intent data (search terms, CPV codes, canton filters) that should not leak into shared log infrastructure.
+It is off by default because these URLs contain what the user searched for (search terms, CPV codes, canton filters). Most MCP hosts capture and keep stderr, so debug mode in production would store user queries.

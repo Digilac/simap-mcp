@@ -191,17 +191,6 @@ If no filter is provided, `publicationFrom` defaults to today's date so the API 
 
 When `SIMAP_MCP_DEBUG=1` (or `true`), the HTTP client emits verbose stderr logs (full URL, response status, byte size, duration). Default is off — see [SECURITY.md](./SECURITY.md#debug-mode).
 
-## Naming Conventions
-
-| Element          | Convention  | Example                 |
-| ---------------- | ----------- | ----------------------- |
-| Files            | kebab-case  | `search-tenders.ts`     |
-| Classes          | PascalCase  | `SimapClient`           |
-| Functions        | camelCase   | `registerSearchTenders` |
-| Constants        | UPPER_SNAKE | `SIMAP_API_BASE`        |
-| Types/Interfaces | PascalCase  | `ProjectSearchEntry`    |
-| MCP Tools        | snake_case  | `search_tenders`        |
-
 ## API Endpoints
 
 | Endpoint                                                    | Used by                   |
