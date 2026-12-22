@@ -34,7 +34,7 @@ export const getTenderDetailsInputSchema = z.object({
     .boolean()
     .default(false)
     .describe(
-      "Include the complete unmodified API response as JSON at the end of the output. Verbose — only enable when the structured fields are insufficient."
+      "Include the complete unmodified API response as JSON after the structured fields. Verbose — only enable when the structured fields are insufficient."
     ),
 });
 export type GetTenderDetailsInput = z.infer<typeof getTenderDetailsInputSchema>;
