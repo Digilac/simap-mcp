@@ -24,6 +24,9 @@ const HOSTILE =
 const FORGED_LINE =
   /^\s*(#+ Forged|- \*\*Project ID:\*\* forged|- Forged|\*Forged|---$)/m;
 
+/** The end of a one-result search: the tool's own separator, then the notice. */
+const SEPARATOR_AND_NOTICE = /\n---\n\n> This is not an official publication\.[^\n]*\n$/;
+
 const hostile = { de: HOSTILE, fr: HOSTILE, it: HOSTILE, en: HOSTILE };
 
 function jsonResponse(body: unknown): Response {
@@ -98,7 +101,7 @@ describe("publisher text cannot add lines to the tool output", () => {
     const text = await call("search_tenders", { search: "road" });
 
     // The only separator is the one the tool writes after the entry.
-    expect(text.replace(/\n---\n\n$/, "\n")).not.toMatch(FORGED_LINE);
+    expect(text.replace(SEPARATOR_AND_NOTICE, "\n")).not.toMatch(FORGED_LINE);
     expect(text.match(/^## /gm)).toHaveLength(1);
     expect(text.match(/^- \*\*Project ID:\*\*/gm)).toHaveLength(1);
     // The text is kept, on the line of its field.
@@ -130,7 +133,7 @@ describe("publisher text cannot add lines to the tool output", () => {
 
     const text = await call("search_tenders", { search: "road" });
 
-    expect(text.replace(/\n---\n\n$/, "\n")).not.toMatch(FORGED_LINE);
+    expect(text.replace(SEPARATOR_AND_NOTICE, "\n")).not.toMatch(FORGED_LINE);
     expect(text).toMatch(/^- \*\*Location:\*\* Road works ## Forged entry/m);
   });
 

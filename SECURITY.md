@@ -38,7 +38,7 @@ A change that breaks one of these is a security change, whatever its size:
 
 1. **stdio only.** The server never opens a network listener. FastMCP, which it is built on, can start an unauthenticated HTTP listener when `MCP_TRANSPORT` is set. `startServer()` forces `stdio` and logs a warning instead, so that variable and FastMCP's other HTTP variables (`MCP_PORT`, `PORT`, `MCP_HOST`, `MCP_PATH`) have no effect.
 2. **One outbound target.** Every request is an HTTPS `GET` that starts at `https://www.simap.ch/api`. No tool argument or environment variable can change that address. Redirects are followed, so simap.ch itself can send a request elsewhere (a [known limit](./docs/security/threat-model.md#known-limits-and-accepted-risks)).
-3. **No credentials.** It reads, stores and sends no API key, token or password.
+3. **No credentials, no identification of the user.** It reads, stores and sends no API key, token or password. The `User-Agent` header names this project and its version, and nothing about the user, the machine or the MCP host.
 4. **No local side effects.** It writes no file and starts no process. The only file it reads is its own `package.json`.
 5. **stdout is the protocol.** Logs go to stderr. Query values (search terms, filters) are logged only under `SIMAP_MCP_DEBUG`. The default logs hold the endpoint path, which includes tender and publication IDs, and on failure the raw error, which can quote part of simap's response.
 6. **User input is validated before use.** Tool arguments are parsed by Zod, and every ID placed in a URL path is validated as a UUID, whether the user or a simap response supplies it.

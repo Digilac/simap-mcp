@@ -86,6 +86,7 @@ Three to five bullet points summarising the opportunity, the main effort drivers
 export const TENDER_ANALYSIS_RULES = `- Never invent information. When something is missing from the \`get_tender_details\` output, call it again with \`fullRaw: true\` and look for it in the full response. Write "Not specified in the publication" only when it is not there either.
 - Quote amounts, dates and criteria exactly as published.
 - If the latest publication is a cancellation or an award, say so at the top of the analysis.
+- End the analysis with the notice that closes the \`get_tender_details\` output, word for word: simap requires it.
 - If a tool returns an error, follow what it says to fix the call. Otherwise report it and stop instead of guessing.`;
 
 /**

@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { Client } from "@prefecthq/fastmcp-ts/client";
 import { searchTendersInputSchema as schema } from "../../src/tools/search-tenders.js";
+import { OFFICIAL_NOTICE } from "../../src/utils/official-notice.js";
 import type { SearchTendersInput } from "../../src/tools/search-tenders.js";
 import { buildTenderSearchQuery } from "../../src/tools/search-tenders-params.js";
 import {
@@ -450,6 +451,7 @@ describe("search_tenders handler", () => {
     expect(text.match(/\n---\n/g)).toHaveLength(2);
     // No lastItem: this is the last page.
     expect(text).not.toContain("more results");
+    expect(text.endsWith(`\n\n> ${OFFICIAL_NOTICE.fr}\n`)).toBe(true);
   });
 
   it("gives the token for the next page after a full page, which can be the last", async () => {

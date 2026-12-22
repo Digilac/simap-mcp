@@ -101,6 +101,12 @@ describe("analyze_tender", () => {
       expect(buildAnalyzeTenderPrompt({ url: URL_FR })).toContain("`fullRaw: true`");
     });
 
+    it("asks for the notice simap requires", () => {
+      expect(buildAnalyzeTenderPrompt({ url: URL_FR })).toContain(
+        "- End the analysis with the notice that closes the `get_tender_details` output"
+      );
+    });
+
     it("forbids inventing missing information", () => {
       expect(buildAnalyzeTenderPrompt({ url: URL_FR })).toContain(
         "Not specified in the publication"

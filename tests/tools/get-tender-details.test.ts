@@ -12,6 +12,7 @@ import {
   handler,
   resolveLatestPublicationId,
 } from "../../src/tools/get-tender-details.js";
+import { OFFICIAL_NOTICE } from "../../src/utils/official-notice.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURES_DIR = resolve(__dirname, "../fixtures");
@@ -138,6 +139,7 @@ describe("get_tender_details handler — fixture-driven", () => {
     expect(text).not.toContain("(truncated)");
     // Default output does not include the verbose raw JSON section.
     expect(text).not.toContain("### Full Raw Response");
+    expect(String(text).endsWith(`\n\n> ${OFFICIAL_NOTICE.fr}\n`)).toBe(true);
   });
 
   it("should append the complete untruncated JSON when fullRaw=true", async () => {
@@ -157,6 +159,8 @@ describe("get_tender_details handler — fixture-driven", () => {
     for (const key of Object.keys(tender as Record<string, unknown>)) {
       expect(text).toContain(`"${key}"`);
     }
+    // After the JSON block, not inside it.
+    expect(String(text).endsWith(`\n\`\`\`\n\n> ${OFFICIAL_NOTICE.fr}\n`)).toBe(true);
   });
 });
 

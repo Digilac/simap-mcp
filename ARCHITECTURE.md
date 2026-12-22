@@ -80,6 +80,8 @@ src/
     ├── errors.ts                 # toToolErrorResult(), toolErrorResult()
     ├── register-tool.ts          # registerTool() — FastMCP wrapper (input-mode JSON Schema, validation errors)
     ├── translation.ts            # getTranslation() with fallback chain
+    ├── official-notice.ts        # withOfficialNotice() — notice required by simap's API terms
+    ├── version.ts                # VERSION, read from package.json
     └── formatting.ts             # Markdown formatting (formatProject, formatCodes, etc.)
 ```
 
@@ -143,6 +145,8 @@ What clients see:
 
 The client composes a `SlidingWindowRateLimiter` (default: 60 req/min, FIFO-ordered, single outstanding timer). `buildUrl` is exported as a standalone function so it can be unit-tested without instantiating a client. It refuses an endpoint that the URL parser would rewrite (dot segments such as `..`, a `?` or a `#`), so a request can only go to the path written in `ENDPOINTS`.
 
+Every request carries `USER_AGENT` (`simap-mcp/<version>` and the repository URL), so simap can tell this client apart and reach its maintainers. It holds nothing about the user.
+
 Transient failures are retried (default: 2 retries, exponential backoff from 500 ms with equal jitter, each delay capped at 5 s). Retried: HTTP 408 / 429 / 5xx and network errors, raised by `fetch` itself or while the body is being read; a `Retry-After` header overrides the computed delay (still capped). Not retried: other 4xx, schema-validation failures, and the client's own timeout, so a hung upstream can't stall a tool call for several timeout periods. Every attempt goes through the rate limiter and is logged to stderr. Only GET is issued, so replays are safe. The final error is the original one (`SimapApiError` or the `fetch` error), so `toToolErrorResult()` mapping is unchanged.
 
 Caching is opt-in per call: passing `cacheTtlMs` stores the validated response in a `ResponseCache`, keyed by the full URL. The reference-data tools (`list_cantons`, `list_institutions`, `search_*_codes`, `browse_*_tree`) pass `REFERENCE_DATA_TTL_MS` (24 h); tender and organization lookups stay live. The cache wraps the retry loop: a hit skips the rate limiter, the network and any retries, and only the final successful result is stored. A hit is logged as `GET <endpoint> (cache hit)`. Concurrent calls for the same URL share one request, errors and schema failures are never cached, and the cache is capped at 500 entries (least recently used evicted first). The cache lives in process memory only and is lost on restart.
@@ -150,6 +154,10 @@ Caching is opt-in per call: passing `cacheTtlMs` stores the validated response i
 ### Translation
 
 `getTranslation(t, lang)` extracts text with fallback: requested lang -> de -> fr -> en -> it.
+
+### Official Notice
+
+simap's API terms require a fixed notice next to its data. A tool that returns publications ends its output with `withOfficialNotice(markdown, lang)` (`src/utils/official-notice.ts`), which uses the wording simap publishes in each language. Reference data, empty results and errors do not carry it.
 
 ### Publication Details
 

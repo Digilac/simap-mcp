@@ -12,6 +12,7 @@ import type { ProjectHeader, PublicationDetails } from "../types/api.js";
 import { ProjectHeaderSchema, PublicationDetailsSchema } from "../types/schemas.js";
 import { formatProjectHeader, formatPublicationDetails } from "../utils/formatting.js";
 import { toToolErrorResult, toolErrorResult } from "../utils/errors.js";
+import { withOfficialNotice } from "../utils/official-notice.js";
 import { registerTool } from "../utils/register-tool.js";
 
 /** A publication ID, whether the caller or simap supplies it. */
@@ -33,7 +34,7 @@ export const getTenderDetailsInputSchema = z.object({
     .boolean()
     .default(false)
     .describe(
-      "Include the complete unmodified API response as JSON at the end of the output. Verbose — only enable when the structured fields are insufficient."
+      "Include the complete unmodified API response as JSON after the structured fields. Verbose — only enable when the structured fields are insufficient."
     ),
 });
 export type GetTenderDetailsInput = z.infer<typeof getTenderDetailsInputSchema>;
@@ -159,7 +160,7 @@ export async function handler(params: GetTenderDetailsInput) {
       }
     }
 
-    return result;
+    return withOfficialNotice(result, lang);
   } catch (error) {
     return toToolErrorResult(error, {
       toolName: "get_tender_details",

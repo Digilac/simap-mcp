@@ -3,6 +3,7 @@
 The 14 tools, the prompt and the Skill that simap-mcp exposes, with every parameter. All tools are read-only.
 
 - A tool rejects a parameter it does not know and names it.
+- Answers that show publications (`search_tenders`, `get_tender_details`, `get_publication_history`) end with the notice that [simap's API terms](https://www.simap.ch/en/about/legal) require: this is not an official publication, simap.ch is authoritative.
 - `lang` accepts `de`, `fr`, `it` or `en`. When simap has no text in that language, the tools fall back to German, French, English, then Italian.
 
 ## Tenders
