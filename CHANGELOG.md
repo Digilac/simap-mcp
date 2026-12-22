@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.9.0
+
+### Minor Changes
+
+- [#171](https://github.com/Digilac/simap-mcp/pull/171) [`501309d`](https://github.com/Digilac/simap-mcp/commit/501309d2b341a30be7ac2c1a28e88671b61f56ac) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `get_tender_details` now shows what it used to leave out without saying so: the contracting authority, the description, the place and periods, each lot with its own scope and criteria, the criteria with their weightings, site visits and other appointments, the separate deadlines to apply and to submit an offer, how to submit it, amounts (document costs, compensation, price range of an award), the notice of an offering phase, how to appeal a decision, the lot an award is about, and why a project was corrected, abandoned or revoked. HTML in descriptions is turned into plain text.
+  - `analyze_tender` and `simap-workflow` tell the model to look in the full response (`fullRaw`) before it writes "Not specified in the publication".
+
+- [#172](https://github.com/Digilac/simap-mcp/pull/172) [`348164f`](https://github.com/Digilac/simap-mcp/commit/348164f6b1ad7cca0f6ebc379a99a82c036ac2a2) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - Every tool now rejects an argument it does not know (`canton` instead of `cantons`) and names it. It used to ignore it, so a search answered without the filter and nothing said so.
+  - `search_tenders` no longer offers a next page after a page that is not full. After a full page it says "There may be more results", because simap does not tell, and it says so when the last page was already reached.
+  - `search_tenders` no longer lists `correction` in `pubTypes`: simap always rejected it (HTTP 400). A corrected call keeps its own type.
+  - Requests are retried when the connection is cut while the response is being read, and the error then says it is a network problem.
+
+### Patch Changes
+
+- [#173](https://github.com/Digilac/simap-mcp/pull/173) [`23e60c0`](https://github.com/Digilac/simap-mcp/commit/23e60c0f8372eae647d37f04763a0536f55e0f4b) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `README.md` is shorter and starts with what you can ask, then how to install. It now says that Claude Desktop needs Node.js too: the server starts through `npx`, which comes with Node.js.
+  - `docs/tools.md` is the new reference for every tool, parameter and accepted value. It was part of `ARCHITECTURE.md`.
+
+- [#174](https://github.com/Digilac/simap-mcp/pull/174) [`41c631a`](https://github.com/Digilac/simap-mcp/commit/41c631a08cea7919be4c938247c3d848c6f1e612) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `search_tenders` rejects a date that does not exist (`2026-02-31`), and the `search_*_codes` tools a text shorter than 3 characters that does not start with a digit, with a message that says what to change. simap answered both with a vague HTTP 400.
+  - `get_publication_history` now says that `get_tender_details` needs the `projectId` too.
+  - `search_tenders`, `get_publication_history` and `list_cantons` no longer fail if simap drops a field that they do not show.
+
+- [#169](https://github.com/Digilac/simap-mcp/pull/169) [`7b4d4d4`](https://github.com/Digilac/simap-mcp/commit/7b4d4d47760f53ee1f077441f768019b491d0f06) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `get_publication_history` no longer reports "no history" for a project with lots. simap refuses the call without a lot ID, so the tool now asks for `lotId`, an empty answer speaks of the lot only, and `get_tender_details` shows the "Lot ID" of each lot.
+  - `get_publication_history` no longer prints a "simap URL" for each publication: those links led to a 404 page.
+  - `search_tenders` shows the "Publication Type" of each result and of each lot, so an award or an abandoned project no longer looks like an open call for tenders.
+  - `search_tenders`, `analyze_tender` and `simap-workflow` now explain that `search` matches any of the words, and how to require them all (`+word`) or an exact phrase (`"…"`). Searching for a tender by its title used to return unrelated ones.
+  - `simap-workflow` recommends `pubTypes: ["tender"]` to find open calls. It used to add `"correction"`, which simap rejects, so the search always failed.
+
+- [#176](https://github.com/Digilac/simap-mcp/pull/176) [`59f506f`](https://github.com/Digilac/simap-mcp/commit/59f506fdda5ee3b3c03513eb09499d40a43555a0) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `search_tenders` rejects a `publicationFrom` later than `publicationUntil` and says so. It used to answer that no tender matched.
+  - `get_tender_details` shows the address of a link in a description when the text of the link does not. The address was only in `fullRaw`.
+  - `get_tender_details` escapes a Markdown marker (`#`, `-`, `**`) at the start of a name or title in a list. It used to open a heading, a list or a bold label there.
+
 ## 1.8.0
 
 ### Minor Changes
