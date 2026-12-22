@@ -86,7 +86,7 @@ Three to five bullet points summarising the opportunity, the main effort drivers
 export const TENDER_ANALYSIS_RULES = `- Never invent information. When a field is missing from the tool output, write "Not specified in the publication".
 - Quote amounts, dates and criteria exactly as published.
 - If the latest publication is a cancellation or an award, say so at the top of the analysis.
-- If a tool returns an error, report it and stop instead of guessing.`;
+- If a tool returns an error, follow what it says to fix the call. Otherwise report it and stop instead of guessing.`;
 
 /**
  * Builds the prompt text for analyze_tender. Exported for tests.
@@ -105,7 +105,7 @@ export function buildAnalyzeTenderPrompt(args: AnalyzeTenderArgs): string {
 ## Steps
 
 ${findTender}
-2. Call \`get_publication_history\` with the "Publication ID" shown in the output (under "Latest Publication") to check for corrections, cancellations or an award that change this tender. For a project with lots, call it once per distinct "Publication ID" listed under the lots, and pass the "Lot ID" of a lot that shows it as \`lotId\`: simap refuses the call without it.
+2. Call \`get_publication_history\` with the "Publication ID" shown in the output (under "Latest Publication") to check for corrections, cancellations or an award that change this tender. For a project with lots, each lot has its own history: call it for each lot you analyze, with the "Publication ID" and the "Lot ID" (as \`lotId\`) listed under that lot.
 3. Write the analysis below using only the data returned by these tools.
 
 ## Analysis

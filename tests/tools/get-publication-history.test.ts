@@ -119,9 +119,9 @@ describe("get_publication_history handler", () => {
   });
 
   it("filters by lot when a lotId is given", async () => {
-    answer(past());
+    answer();
 
-    await callTool(client, "get_publication_history", {
+    const { text } = await callTool(client, "get_publication_history", {
       publicationId: PUBLICATION_ID,
       lotId: LOT_ID,
     });
@@ -129,6 +129,8 @@ describe("get_publication_history handler", () => {
     expect(requestedUrls(fetchMock)).toEqual([
       `${API}/publications/v1/publication/${PUBLICATION_ID}/past-publications?lotId=${LOT_ID}`,
     ]);
+    // The other lots may have a history: this answer is about one lot only.
+    expect(text).toBe("No previous publications found for this lot.");
   });
 
   it.each([

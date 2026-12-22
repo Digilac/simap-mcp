@@ -118,7 +118,7 @@ export const searchTendersInputSchema = z.object({
     )
     .max(14)
     .optional()
-    .describe("Publication types (tender, award_tender, correction, etc.)"),
+    .describe("Publication types (tender, award_tender, revocation, etc.)"),
   cpvCodes: z
     .array(z.string().regex(/^[0-9]{8}$/))
     .max(50)

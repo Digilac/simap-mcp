@@ -66,7 +66,7 @@ async function handler(params: GetPublicationHistoryInput) {
     );
 
     if (!data.pastPublications || data.pastPublications.length === 0) {
-      return "No previous publications found for this project.";
+      return `No previous publications found for this ${lotId ? "lot" : "project"}.`;
     }
 
     let result = `# Publication History\n\n`;
@@ -94,6 +94,7 @@ async function handler(params: GetPublicationHistoryInput) {
     // simap answers 400 when the project has lots and no lot is given. A
     // publication without history is a 200 with an empty list.
     if (error instanceof SimapApiError && error.statusCode === 400 && !lotId) {
+      console.error("get_publication_history error:", error);
       return toolErrorResult(
         'simap needs a lotId to return this history, as it does for every project with lots. Call get_publication_history again with the "Lot ID" that get_tender_details shows under the lot.'
       );
