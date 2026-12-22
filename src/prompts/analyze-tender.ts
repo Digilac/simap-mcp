@@ -96,7 +96,7 @@ export function buildAnalyzeTenderPrompt(args: AnalyzeTenderArgs): string {
 
   const findTender = projectId
     ? `1. Call \`get_tender_details\` with \`projectId: "${projectId}"\` and \`lang: "${lang}"\`. Leave \`publicationId\` out: the tool then loads the latest publication.`
-    : `1. The input below is not a simap.ch tender link. Treat it as a project number or title: call \`search_tenders\` with it as \`search\` text (no date filter) to find the project. If several projects match, list them and ask me which one to analyze before going further. Then call \`get_tender_details\` with the project ID you found and \`lang: "${lang}"\`.
+    : `1. The input below is not a simap.ch tender link. Treat it as a project number or title: call \`search_tenders\` with it in double quotes as \`search\` text (no date filter) to find the project: without the quotes, simap returns tenders with any of the words. If nothing matches, search again with \`+\` before each distinctive word (\`+word1 +word2\`). If several projects match, list them and ask me which one to analyze before going further. Then call \`get_tender_details\` with the project ID you found and \`lang: "${lang}"\`.
 
    Input: ${args.url}`;
 
@@ -105,7 +105,7 @@ export function buildAnalyzeTenderPrompt(args: AnalyzeTenderArgs): string {
 ## Steps
 
 ${findTender}
-2. Call \`get_publication_history\` with the "Publication ID" shown in the output (under "Latest Publication", or under each lot for projects with lots; call it once per distinct ID) to check for corrections, cancellations or an award that change this tender.
+2. Call \`get_publication_history\` with the "Publication ID" shown in the output (under "Latest Publication") to check for corrections, cancellations or an award that change this tender. For a project with lots, call it once per distinct "Publication ID" listed under the lots, and pass the "Lot ID" of a lot that shows it as \`lotId\`: simap refuses the call without it.
 3. Write the analysis below using only the data returned by these tools.
 
 ## Analysis

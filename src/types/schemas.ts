@@ -91,6 +91,7 @@ export const LotEntrySchema = z.object({
   lotTitle: TranslationSchema.nullish(),
   publicationId: z.string(),
   publicationDate: z.string(),
+  pubType: z.string().nullish(),
 });
 
 export const ProjectSearchEntrySchema = z.object({
@@ -137,6 +138,7 @@ export const ProjectHeaderSchema = z.object({
   lots: z
     .array(
       z.object({
+        id: z.string().nullish(),
         lotNumber: z.number(),
         title: TranslationSchema.nullish(),
         latestPublication: HeaderPublicationSchema.nullish(),

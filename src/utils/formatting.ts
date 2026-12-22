@@ -103,6 +103,7 @@ export function formatProject(project: ProjectSearchEntry, lang: Language): stri
   result += `- **Project Number:** ${project.projectNumber}\n`;
   result += `- **Publication Number:** ${project.publicationNumber}\n`;
   result += `- **Publication Date:** ${project.publicationDate}\n`;
+  result += `- **Publication Type:** ${project.pubType}\n`;
   result += `- **Type:** ${project.projectSubType}\n`;
   result += `- **Process:** ${project.processType}\n`;
   result += `- **Office:** ${procOffice}\n`;
@@ -124,7 +125,9 @@ export function formatProject(project: ProjectSearchEntry, lang: Language): stri
   if (project.lots && project.lots.length > 0) {
     result += `\n### Lots (${project.lots.length})\n`;
     for (const lot of project.lots) {
-      result += `- Lot ${lot.lotNumber}: ${singleLine(getTranslation(lot.lotTitle, lang))}\n`;
+      // Each lot has its own latest publication: one can be awarded, another open.
+      const pubType = lot.pubType ? ` (${lot.pubType})` : "";
+      result += `- Lot ${lot.lotNumber}: ${singleLine(getTranslation(lot.lotTitle, lang))}${pubType}\n`;
     }
   }
 
@@ -168,6 +171,9 @@ export function formatProjectHeader(
     result += `\n### Lots (${header.lots.length})\n`;
     for (const lot of header.lots) {
       result += `\n#### Lot ${lot.lotNumber}: ${singleLine(getTranslation(lot.title, lang)) || "N/A"}\n`;
+      if (lot.id) {
+        result += `- Lot ID: ${lot.id}\n`;
+      }
       if (lot.latestPublication) {
         const pub = lot.latestPublication;
         result += `- Publication: ${pub.publicationNumber || "N/A"} (${pub.dates?.publicationDate || "N/A"})\n`;
