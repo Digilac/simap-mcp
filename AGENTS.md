@@ -11,6 +11,7 @@ MCP (Model Context Protocol) server that integrates with simap.ch, Switzerland's
 | File                                            | Purpose                                                            |
 | ----------------------------------------------- | ------------------------------------------------------------------ |
 | [README.md](./README.md)                        | User documentation, installation, usage                            |
+| [docs/tools.md](./docs/tools.md)                | Reference of every tool, parameter and accepted value              |
 | [ARCHITECTURE.md](./ARCHITECTURE.md)            | Architecture, key patterns, endpoint map                           |
 | [CHANGELOG.md](./CHANGELOG.md)                  | Generated from `.changeset/*.md` by `@changesets/changelog-github` |
 | [SECURITY.md](./SECURITY.md)                    | Disclosure policy, security invariants, deployment guidance        |
@@ -26,6 +27,7 @@ npm run dev          # Recompile on every save (tsc -p tsconfig.build.json --wat
 npm run inspect      # MCP Inspector UI against dist/ (respawns the server per connection)
 npm run tools        # List tools + input schemas via the fastmcp CLI (smoke check)
 npm run lint         # ESLint on the whole repo; warnings fail
+npm run lint:fix     # Fix what ESLint can fix by itself
 npm run format       # Format the whole repo with Prettier
 npm run format:check # Check formatting (used in CI)
 npm run typecheck    # tsc --noEmit on src/, tests/ and scripts/
@@ -68,7 +70,7 @@ Tests live under `tests/`, one folder per area (`api/`, `tools/`, `prompts/`, `s
 1. **Write tests for every new feature or tool.** Tests are mandatory.
 2. Run `npm run format`, `npm run lint` and `npm run typecheck` before committing. They cover `src/`, `tests/` and `scripts/`.
 3. **Add a changeset for user-visible changes**: `npx changeset` (see [Changesets](#changesets) below). Internal-only changes (tests, CI tweaks, refactors with no user-visible effect) don't need one.
-4. Update [ARCHITECTURE.md](./ARCHITECTURE.md) when patterns change, and [SECURITY.md](./SECURITY.md) and the [threat model](./docs/security/threat-model.md) when the transport, the outbound hosts, the data the server keeps or the release pipeline change.
+4. Update [docs/tools.md](./docs/tools.md) when a tool, a parameter or an accepted value changes, [ARCHITECTURE.md](./ARCHITECTURE.md) when patterns change, and [SECURITY.md](./SECURITY.md) and the [threat model](./docs/security/threat-model.md) when the transport, the outbound hosts, the data the server keeps or the release pipeline change.
 
 ## Testing
 
@@ -128,7 +130,7 @@ The tier to state in a pull request description. Nothing checks it automatically
   - The public contract, wherever it lives: renaming or removing a tool, prompt, Skill or parameter, or making an optional parameter required.
   - Files that steer review and shipping: `AGENTS.md`, the `CLAUDE.md` symlink, `SECURITY.md`, `docs/security/threat-model.md`.
 - **Low**
-  - Docs: `README.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.changeset/*.md`, `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE.md`.
+  - Docs: `README.md`, `docs/tools.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.changeset/*.md`, `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE.md`.
   - Tests: `tests/**`.
   - Not docs: `src/prompts/**`, `src/skills/**` and tool `description` strings. The model loads them at runtime, so they are Medium.
 - **Medium:** everything else.
