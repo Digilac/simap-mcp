@@ -89,6 +89,8 @@ Get the full details of a tender.
 | `lang`          | string  | Preferred language                                              |
 | `fullRaw`       | boolean | Append the full unmodified API response JSON (default: `false`) |
 
+When a current publication gives a date to submit, to apply or to ask questions, the output has a "Time Left" section: the calendar days left, or `passed`, in Swiss time. simap-mcp calculates it. An older publication does not get one, because a later one can have changed its deadlines.
+
 ### `get_publication_history`
 
 Get the earlier publications of a project: corrections, awards and so on.

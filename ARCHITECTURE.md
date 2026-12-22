@@ -77,6 +77,7 @@ src/
 │
 └── utils/
     ├── index.ts                  # Re-exports
+    ├── dates.ts                  # zurichDate(), timeLeft() — Swiss time, whatever the machine's
     ├── errors.ts                 # toToolErrorResult(), toolErrorResult()
     ├── register-tool.ts          # registerTool() — FastMCP wrapper (input-mode JSON Schema, validation errors)
     ├── translation.ts            # getTranslation() with fallback chain
@@ -162,6 +163,8 @@ simap's API terms require a fixed notice next to its data. A tool that returns p
 ### Publication Details
 
 `formatPublicationDetails()` (`src/utils/formatting.ts`) renders two kinds of fields. Those listed in `PublicationDetailsSchema` are validated. The others (buyer, scope, lots, criteria, submission, reasons for an abandonment…) pass through the schema untouched and are read as `unknown`: a field that simap drops or reshapes is left out instead of failing the tool. The live smoke test checks that the main ones still show. Their text goes through `plainText()`, which removes simap's HTML and, like `singleLine()`, keeps the text on one line.
+
+`formatTimeLeft()` adds what simap does not give: the days left before each deadline. It is a separate section that says who calculated it, because simap's API terms ask to keep additions apart from the data. `get_tender_details` shows it only when the publication is still the latest one of the project or of a lot.
 
 ### Error Handling
 

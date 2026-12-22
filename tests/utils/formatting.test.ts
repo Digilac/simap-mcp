@@ -15,6 +15,7 @@ import {
   formatProject,
   formatProjectHeader,
   formatPublicationDetails,
+  formatTimeLeft,
   plainText,
 } from "../../src/utils/formatting.js";
 import {
@@ -878,6 +879,26 @@ describe("formatPublicationDetails — fields outside the response schema", () =
     expect(formatPublicationDetails({ dates: oneStage }, "fr")).toContain(
       "### Deadlines\n- **Submission Deadline:** 2027-01-28T17:00:00+01:00\n"
     );
+  });
+
+  it("tells the time left to apply from the time left for the offers", () => {
+    const now = new Date("2026-12-22T14:00:00+01:00");
+    const dates = {
+      offerDeadline: "2027-01-22T16:00:00+01:00",
+      // simap sends midnight when there is no time: the whole day counts.
+      offerSubmission: { dateTime: "2027-07-16T00:00:00+02:00", ignoreTime: true },
+      qnas: [{ date: null }, { date: "2026-12-16" }],
+    };
+    expect(formatTimeLeft({ dates }, "de", now)).toContain(
+      "\n\n- **Application Deadline, 2027-01-22:** 31 days left\n" +
+        "- **Offer Submission (selected participants), 2027-07-16:** 206 days left\n" +
+        "- **Questions, 2026-12-16:** passed\n"
+    );
+  });
+
+  it("says nothing about the time left without a deadline", () => {
+    expect(formatTimeLeft({}, "de")).toBe("");
+    expect(formatTimeLeft({ dates: { qnas: [{ date: null }] } }, "de")).toBe("");
   });
 
   it("shows where offers are opened and where the documents are", () => {

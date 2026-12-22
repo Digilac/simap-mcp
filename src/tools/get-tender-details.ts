@@ -10,7 +10,11 @@ import { ENDPOINTS } from "../api/endpoints.js";
 import { SimapApiError } from "../types/api.js";
 import type { ProjectHeader, PublicationDetails } from "../types/api.js";
 import { ProjectHeaderSchema, PublicationDetailsSchema } from "../types/schemas.js";
-import { formatProjectHeader, formatPublicationDetails } from "../utils/formatting.js";
+import {
+  formatProjectHeader,
+  formatPublicationDetails,
+  formatTimeLeft,
+} from "../utils/formatting.js";
 import { toToolErrorResult, toolErrorResult } from "../utils/errors.js";
 import { withOfficialNotice } from "../utils/official-notice.js";
 import { registerTool } from "../utils/register-tool.js";
@@ -78,6 +82,16 @@ export function resolveLatestPublicationId(header: ProjectHeader): string | unde
 }
 
 /**
+ * Whether the publication is still the latest one of the project or of a lot.
+ * An older one can hold deadlines that were extended or cancelled since.
+ */
+function isCurrentPublication(header: ProjectHeader | null, id: string): boolean {
+  return [header, ...(header?.lots ?? [])].some(
+    (source) => source?.latestPublication?.id === id
+  );
+}
+
+/**
  * Handler for get_tender_details. Exported for tests.
  */
 export async function handler(params: GetTenderDetailsInput) {
@@ -99,8 +113,10 @@ export async function handler(params: GetTenderDetailsInput) {
 
     let header: ProjectHeader | null;
     let details: PublicationDetails | null;
+    let detailsId: string;
 
     if (publicationId) {
+      detailsId = publicationId;
       // Fetch both the header and the publication details in parallel
       [header, details] = await Promise.all([fetchHeader(), fetchDetails(publicationId)]);
     } else {
@@ -130,6 +146,7 @@ export async function handler(params: GetTenderDetailsInput) {
           `simap returned a publication ID for project ${projectId} that is not a valid UUID, so its details were not requested.`
         );
       }
+      detailsId = latestId;
       details = await fetchDetails(latestId);
     }
 
@@ -157,6 +174,11 @@ export async function handler(params: GetTenderDetailsInput) {
         result += "```json\n";
         result += JSON.stringify(details, null, 2);
         result += "\n```\n";
+      }
+
+      // After everything that comes from simap, the raw response included.
+      if (isCurrentPublication(header, detailsId)) {
+        result += formatTimeLeft(details, lang);
       }
     }
 
