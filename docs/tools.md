@@ -1,0 +1,172 @@
+# Tools reference
+
+The 14 tools, the prompt and the Skill that simap-mcp exposes, with every parameter. All tools are read-only.
+
+- A tool rejects a parameter it does not know and names it.
+- `lang` accepts `de`, `fr`, `it` or `en`. When simap has no text in that language, the tools fall back to German, French, English, then Italian.
+
+## Tenders
+
+### `search_tenders`
+
+Search public tenders. All parameters are optional. With no filter at all, it returns what was published today (Europe/Zurich).
+
+| Parameter               | Type   | Description                                      |
+| ----------------------- | ------ | ------------------------------------------------ |
+| `search`                | string | Any word, `+required`, `"exact phrase"` (min 3)  |
+| `publicationFrom`       | date   | Start date (YYYY-MM-DD)                          |
+| `publicationUntil`      | date   | End date (YYYY-MM-DD)                            |
+| `projectSubTypes`       | array  | [Project types](#project-types)                  |
+| `cantons`               | array  | [Canton codes](#cantons)                         |
+| `processTypes`          | array  | [Process types](#process-types)                  |
+| `pubTypes`              | array  | [Publication types](#publication-types)          |
+| `cpvCodes`              | array  | CPV codes (8 digits, e.g., `72000000`)           |
+| `bkpCodes`              | array  | BKP construction codes (e.g., `211`)             |
+| `issuedByOrganizations` | array  | UUIDs of issuing organizations                   |
+| `lastItem`              | string | Pagination token for next page                   |
+| `lang`                  | string | Language: `de`, `fr`, `it`, `en` (default: `en`) |
+
+#### Project types
+
+| Code                              | Description                      |
+| --------------------------------- | -------------------------------- |
+| `construction`                    | Construction works               |
+| `service`                         | Services                         |
+| `supply`                          | Supplies                         |
+| `project_competition`             | Project competitions             |
+| `idea_competition`                | Idea competitions                |
+| `overall_performance_competition` | Overall performance competitions |
+| `project_study`                   | Project studies                  |
+| `idea_study`                      | Idea studies                     |
+| `overall_performance_study`       | Overall performance studies      |
+| `request_for_information`         | Requests for information         |
+
+#### Process types
+
+| Code         | Description              |
+| ------------ | ------------------------ |
+| `open`       | Open procedure           |
+| `selective`  | Selective procedure      |
+| `invitation` | Invitation procedure     |
+| `direct`     | Direct award             |
+| `no_process` | No procedure (e.g., RFI) |
+
+#### Publication types
+
+A corrected call for tenders keeps its own type: there is no `correction` type.
+
+| Code                       | Description              |
+| -------------------------- | ------------------------ |
+| `advance_notice`           | Advance notice           |
+| `request_for_information`  | Request for information  |
+| `tender`                   | Tender                   |
+| `competition`              | Competition              |
+| `study_contract`           | Study contract           |
+| `award_tender`             | Award (tender)           |
+| `award_study_contract`     | Award (study)            |
+| `award_competition`        | Award (competition)      |
+| `direct_award`             | Direct award             |
+| `participant_selection`    | Participant selection    |
+| `selective_offering_phase` | Selective offering phase |
+| `revocation`               | Revocation               |
+| `abandonment`              | Abandonment              |
+
+#### Cantons
+
+```text
+AG, AI, AR, BE, BL, BS, FR, GE, GL, GR, JU, LU, NE, NW, OW, SG, SH, SO, SZ, TG, TI, UR, VD, VS, ZG, ZH
+```
+
+### `get_tender_details`
+
+Get the full details of a tender.
+
+| Parameter       | Type    | Description                                                     |
+| --------------- | ------- | --------------------------------------------------------------- |
+| `projectId`     | uuid    | Project ID                                                      |
+| `publicationId` | uuid    | Publication ID (optional — defaults to the latest publication)  |
+| `lang`          | string  | Preferred language                                              |
+| `fullRaw`       | boolean | Append the full unmodified API response JSON (default: `false`) |
+
+### `get_publication_history`
+
+Get the earlier publications of a project: corrections, awards and so on.
+
+| Parameter       | Type | Description                         |
+| --------------- | ---- | ----------------------------------- |
+| `publicationId` | uuid | Current publication ID              |
+| `lotId`         | uuid | Lot ID (required if there are lots) |
+
+## Buyers and places
+
+### `list_institutions`
+
+List the Swiss public institutions that publish tenders. Their IDs work in `issuedByOrganizations`.
+
+| Parameter | Type   | Description                                      |
+| --------- | ------ | ------------------------------------------------ |
+| `search`  | string | Filter by name (min 3 characters, optional)      |
+| `lang`    | string | Language: `de`, `fr`, `it`, `en` (default: `en`) |
+
+### `search_proc_offices`
+
+Search procurement offices. Give at least one of the two parameters. Their IDs work in `issuedByOrganizations`.
+
+| Parameter       | Type   | Description                             |
+| --------------- | ------ | --------------------------------------- |
+| `search`        | string | Name to search (min 3 characters)       |
+| `institutionId` | uuid   | Filter by parent institution (optional) |
+
+### `list_cantons`
+
+List the Swiss cantons and their codes. No parameters.
+
+## Classification codes
+
+| Nomenclature | Covers                                                       | Filter in `search_tenders` |
+| ------------ | ------------------------------------------------------------ | -------------------------- |
+| CPV          | Every kind of contract (Common Procurement Vocabulary)       | `cpvCodes`                 |
+| BKP          | Construction costs (Baukostenplan)                           | `bkpCodes`                 |
+| NPK          | Standardized construction positions (Normpositionen-Katalog) | none                       |
+| OAG          | Types of construction object (Objektartengliederung)         | none                       |
+
+### `search_cpv_codes`, `search_bkp_codes`, `search_npk_codes`, `search_oag_codes`
+
+Find codes by keyword or number.
+
+| Parameter | Type   | Description                                      |
+| --------- | ------ | ------------------------------------------------ |
+| `query`   | string | Search term (keyword or code prefix)             |
+| `lang`    | string | Language: `de`, `fr`, `it`, `en` (default: `en`) |
+
+### `browse_cpv_tree`, `browse_bkp_tree`, `browse_npk_tree`, `browse_oag_tree`
+
+List the subcategories of a code.
+
+| Parameter    | Type   | Description                                      |
+| ------------ | ------ | ------------------------------------------------ |
+| `parentCode` | string | Parent code (optional, omit for root categories) |
+| `lang`       | string | Language: `de`, `fr`, `it`, `en` (default: `en`) |
+
+## Prompt
+
+### `analyze_tender`
+
+Asks for a structured bid/no-bid analysis of one tender in eight sections: overview, scope, key dates, eligibility, award criteria, submission requirements, risks, and a bid/no-bid summary.
+
+| Argument | Required | Description                                                                                                        |
+| -------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `url`    | yes      | simap.ch link to the tender (`https://www.simap.ch/fr/project-detail/<projectId>`), or its project number or title |
+
+The language of the link (`/fr/`, `/de/`…) sets the language of the tender's details; the default is `en`.
+
+## Skill
+
+### `simap-workflow`
+
+Teaches the assistant to chain the tools: choose the filters, search, open the results, check their history, then analyze a tender with the same eight sections as `analyze_tender`.
+
+- **Clients that load Skills from MCP servers** (through the [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)) can use it on their own when you ask about Swiss tenders. Check your client's documentation for support; [Claude Code's](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) lists its requirements.
+- **Clients that support MCP resources** can read the same text at `skill://simap-workflow/SKILL.md`.
+
+If Claude Code does not pick it up, the first `npx` start may be too slow. Use the [global install](../README.md#other-clients) and reconnect.
