@@ -11,6 +11,7 @@
 import type { FastMCP } from "@prefecthq/fastmcp-ts/server";
 import { z } from "zod";
 import type { Language } from "../types/index.js";
+import { parsePromptArgs } from "./parse-args.js";
 
 /**
  * Schema for analyze_tender arguments. MCP prompt arguments are always strings.
@@ -119,26 +120,12 @@ ${TENDER_ANALYSIS_RULES}`;
 }
 
 /**
- * Formats Zod issues into a single message naming each invalid argument.
- * Prompts have no `isError` result, so the message surfaces as a protocol error.
- */
-function formatArgsError(error: z.ZodError): string {
-  const lines = error.issues.map((issue) => {
-    const path = issue.path.length > 0 ? issue.path.map(String).join(".") : "(root)";
-    return `- ${path}: ${issue.message}`;
-  });
-  return `Invalid arguments for prompt analyze_tender:\n${lines.join("\n")}`;
-}
-
-/**
  * Handler for analyze_tender. Exported for tests.
  */
 export function handler(rawArgs: Record<string, string> = {}): string {
-  const parsed = analyzeTenderArgsSchema.safeParse(rawArgs);
-  if (!parsed.success) {
-    throw new Error(formatArgsError(parsed.error));
-  }
-  return buildAnalyzeTenderPrompt(parsed.data);
+  return buildAnalyzeTenderPrompt(
+    parsePromptArgs("analyze_tender", analyzeTenderArgsSchema, rawArgs)
+  );
 }
 
 export function registerAnalyzeTender(server: FastMCP): void {
