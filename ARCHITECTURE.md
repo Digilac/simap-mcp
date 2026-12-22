@@ -134,7 +134,7 @@ Prompts only produce instructions — the model then calls the existing tools (e
 
 For `analyze_tender`, `parseTenderReference()` extracts the project ID and the language (`/fr/`, `/de/`…, default `en`) from the simap.ch link, so users never handle UUIDs. When the input contains no project ID, the prompt asks the model to find the project with `search_tenders` first. The model calls `get_tender_details` without `publicationId`, so it reads the latest publication.
 
-`brief_buyer` drives `list_institutions` or `search_proc_offices`, then `search_tenders` with `openOnly` and `search_awards`. It reuses `parseTenderReference()`: a name leads to a whole institution, a link to the office that published the tender. It caps the awards at 3 pages, because each award takes one of the 60 requests per minute.
+`brief_buyer` drives `list_institutions` or `search_proc_offices`, then `search_tenders` with `openOnly` and `search_awards`. It reuses `parseTenderReference()`: a name leads to a whole institution, a link to the office that published the tender, by the `procOfficeId` of the raw response because office names are not unique. It caps the awards at 3 pages, because each award takes one of the 60 requests per minute.
 
 ### Skill Registration
 

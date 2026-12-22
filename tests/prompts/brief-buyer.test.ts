@@ -42,11 +42,15 @@ describe("brief_buyer", () => {
 
     it("starts from the office that published when given a link", () => {
       expect(byLink).toContain(
-        `\`get_tender_details\` with \`projectId: "${PROJECT_ID}"\``
+        `\`get_tender_details\` with \`projectId: "${PROJECT_ID}"\` and \`fullRaw: true\``
       );
-      expect(byLink).toContain("not of its institution: call `search_proc_offices`");
+      // Two offices can have almost the same name: only the ID is safe.
+      expect(byLink).toContain("Its ID is `base.procOfficeId`");
+      expect(byLink).not.toContain("Name the offices");
       expect(byLink).not.toContain("list_institutions");
       expect(byLink).toContain("### 6. The tender you started from");
+      // Without it, the tool opens the newest lot instead of the one compared.
+      expect(byLink).toContain('the "Publication ID" of that award');
     });
 
     it("answers in the language of the link when nothing else tells it", () => {
@@ -88,6 +92,10 @@ describe("brief_buyer", () => {
       expect(text).toContain("`openOnly: true`");
       expect(text).toContain("`search_awards`");
       expect(text).toContain("up to 3 pages");
+    });
+
+    it.each([byName, byLink])("does not count losing participants as winners", (text) => {
+      expect(text).toContain("only rank 1 won, unless a note says otherwise");
     });
 
     it.each([byName, byLink])("asks for the notice simap requires", (text) => {

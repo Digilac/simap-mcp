@@ -98,7 +98,7 @@ How to prove a change here. The server only reads the public simap API: there ar
   - Prefix a call with `SIMAP_MCP_DEBUG=1` to see the full outbound URL on stderr. Use it to prove a parameter mapping.
 - **The server, as shipped.** `npx fastmcp call --command "node dist/index.js" list_cantons` starts the real entry point over stdio. Use it to prove a change to `src/index.ts`, `src/server.ts` or the transport.
 - **Live calls reach the production simap API.** It is public and read-only, so a handful of calls is fine. Never loop over it or load-test it.
-- **Regression tests.** `tests/server.test.ts` drives the tools, the prompt and the Skill through an in-process MCP client, with no network.
+- **Regression tests.** `tests/server.test.ts` drives the tools, the prompts and the Skill through an in-process MCP client, with no network.
 - **Live smoke tests.** `npm run test:live` calls every tool against simap (about 55 requests) and fails when a tool can no longer read what simap returns. Run it after changing a response schema in `src/types/schemas.ts`. `.github/workflows/live-smoke.yml` runs it every Monday.
 - **Off limits:** `npm run release`, `npm publish`, `mcp-publisher publish`, and starting `release.yml` by hand. The first two publish to npm, where a version number can never be reused and can rarely be removed; the last two publish to the MCP Registry. To prove a packaging change, run:
   - `npm pack --dry-run`: the tarball it lists must contain only `dist/`, `package.json`, `README.md` and `LICENSE`.

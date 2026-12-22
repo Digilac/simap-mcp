@@ -58,9 +58,10 @@ export function buildBriefBuyerPrompt({ buyer, focus }: BriefBuyerArgs): string 
 
   // A link leads to the office that published the tender. Its canton or city
   // can have hundreds of others, whose purchases would drown those of the office.
+  // Its name is not enough to find it: several offices can share almost the same.
   const findBuyer = projectId
-    ? `1. Call \`get_tender_details\` with \`projectId: "${projectId}"\`. The buyer is its "Contracting Authority".
-2. Find the ID of that office, not of its institution: call \`search_proc_offices\` with a distinctive word of the name as \`search\`, such as an acronym.`
+    ? `1. Call \`get_tender_details\` with \`projectId: "${projectId}"\` and \`fullRaw: true\`. The buyer is its "Contracting Authority".
+2. Its ID is \`base.procOfficeId\` in the full raw response. It stands for that office only, which is what I want. Only if it is missing, call \`search_proc_offices\` with a distinctive word of the name as \`search\`.`
     : `1. The buyer is ${formatInlineCode(buyer)}.
 2. Find its ID. For a whole city, canton or organization, call \`list_institutions\` with a distinctive word of the name as \`search\`: an institution covers all its offices. For one department, or when no institution matches, call \`search_proc_offices\` and take the ID of the office. A shorter or translated name can help.`;
 
@@ -73,7 +74,7 @@ export function buildBriefBuyerPrompt({ buyer, focus }: BriefBuyerArgs): string 
     `Call \`search_awards\` with \`issuedByOrganizations: ["<ID>"]\`, \`limit: 20\` and \`publicationFrom\` set to two years before today. While it gives a \`lastItem\`, call again with the same filters and that \`lastItem\`, up to ${MAX_PAGES} pages. Stop there even if there are more.`,
     ...(projectId
       ? [
-          `Pick up to three of these awards that look closest to the tender of step 1, and call \`get_tender_details\` with their project ID to compare what was bought.`,
+          `Pick up to three of these awards that look closest to the tender of step 1, and call \`get_tender_details\` with their "Project ID" and the "Publication ID" of that award, to compare what was bought. Without the "Publication ID", a project with lots gives its newest lot.`,
         ]
       : []),
     `Write the briefing below using only the data returned by these tools.`,
@@ -83,7 +84,7 @@ export function buildBriefBuyerPrompt({ buyer, focus }: BriefBuyerArgs): string 
     `In short
 Three to five findings that matter to a company thinking of bidding.`,
     `What it buys
-Table of the main kinds of purchases (trade or subject), with the number of awards and the lowest and highest price. Say that you grouped them from their titles. Name the offices that publish the most (one office can appear under several spellings), and the split between open, selective, invitation and direct awards.`,
+Table of the main kinds of purchases (trade or subject), with the number of awards and the lowest and highest price. Say that you grouped them from their titles. Give the split between open, selective, invitation and direct awards.${projectId ? "" : " Name the offices that publish the most (one office can appear under several spellings)."}`,
     `Who wins
 Table of the companies that won more than one award, with the number, the subjects and the amounts. Say so when nobody stands out.`,
     `Prices and competition
@@ -121,10 +122,11 @@ ${sections.join("\n\n")}
 - Never invent information, and count before you write a number: every figure must come from the awards you read.
 - Keep facts apart from your own reading of them. Write "may" for an interpretation.
 - Count an award once: a buyer sometimes publishes the same contract twice, with the same winner, price and decision date. The lots of one project are separate awards.
-- Leave out of the price figures what is not the total price of one contract: unit or hourly prices, which nothing marks as such but their size, ranges, prizes, other currencies. Say how many you left out.
-- An award can name several companies. With the same amount, they may be partners in one contract: count the price once. With an amount each, it may be a framework contract, and the amounts ceilings: leave them out of the price figures and show them apart.
-- Never add up prices into a budget. "rank" is a position in the list, not a score.
-- Direct awards give no number of offers. A direct award is a legal procedure with several possible reasons: report it, do not judge it.
+- Leave out of the price figures what is not the total price of one contract: unit or hourly prices, ranges, prizes, other currencies. Read the price note and the note of each company, which can say what an amount covers; an amount far too small for the contract may be a unit price too. Say how many you left out.
+- In a competition or a study (the "Type" of the project), the list can hold every ranked participant: only rank 1 won, unless a note says otherwise. The amounts are prizes or compensation, not prices.
+- Any other award can also name several companies. With the same amount, they may be partners in one contract: count the price once. With an amount each, it may be a framework contract, and the amounts ceilings: leave them out of the price figures and show them apart.
+- Never add up prices into a budget. Outside competitions and studies, "rank" does not mean that a company lost.
+- Direct awards usually give no number of offers. A direct award is a legal procedure with several possible reasons: report it, do not judge it.
 - An award whose details could not be read still counts as an award. Say how many there were.
 - simap does not hold every purchase: small contracts are often not published there. Say so.
 - If the last page of open calls still gave a \`lastItem\`, say that an older one can be missing.
