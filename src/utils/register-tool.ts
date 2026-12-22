@@ -1,7 +1,7 @@
 /**
  * Shared FastMCP tool registration.
  *
- * Every tool goes through `registerTool()` so two protocol-level details are
+ * Every tool goes through `registerTool()` so three protocol-level details are
  * handled in one place rather than in 14 files:
  *
  * 1. **Advertised JSON Schema** — FastMCP auto-generates `inputSchema` from the
@@ -14,7 +14,9 @@
  *    JSON-RPC `-32602` protocol error whose message drops the field paths.
  *    Many clients surface protocol errors as hard failures the model cannot
  *    read. We validate here and return an `isError: true` tool result that
- *    lists every issue with its path, so the model can self-correct.
+ *    lists every issue with its path, so the model can self-correct. An unknown
+ *    argument is an issue too: `canton` instead of `cantons` would otherwise be
+ *    dropped, and the search would answer a question nobody asked.
  *
  * 3. **Tool annotations** — every simap tool only reads public data from
  *    simap.ch, so each one is advertised with `readOnlyHint: true` (plus
@@ -26,6 +28,7 @@
 import type { FastMCP, ToolAnnotations, ToolResult } from "@prefecthq/fastmcp-ts/server";
 import { z } from "zod";
 import { toolErrorResult } from "./errors.js";
+import { formatInlineCode } from "./formatting.js";
 
 /** Result shape every tool handler may return. */
 export type ToolHandlerResult = string | ToolResult;
@@ -58,6 +61,9 @@ export const READ_ONLY_TOOL_ANNOTATIONS = {
  */
 export function formatValidationError(toolName: string, error: z.ZodError): string {
   const lines = error.issues.map((issue) => {
+    if (issue.code === "unrecognized_keys") {
+      return `- Unknown argument: ${issue.keys.map(formatInlineCode).join(", ")}`;
+    }
     const path = issue.path.length > 0 ? issue.path.map(String).join(".") : "(root)";
     return `- ${path}: ${issue.message}`;
   });
@@ -73,7 +79,8 @@ export function registerTool<S extends z.ZodObject>(
   definition: ToolDefinition<S>,
   handler: (params: z.output<S>) => Promise<ToolHandlerResult> | ToolHandlerResult
 ): void {
-  const { name, title, description, input } = definition;
+  const { name, title, description } = definition;
+  const input = definition.input.strict();
 
   server.tool(
     {
@@ -88,7 +95,7 @@ export function registerTool<S extends z.ZodObject>(
       if (!parsed.success) {
         return toolErrorResult(formatValidationError(name, parsed.error));
       }
-      return handler(parsed.data);
+      return handler(parsed.data as z.output<S>);
     }
   );
 }

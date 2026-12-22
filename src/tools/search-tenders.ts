@@ -111,14 +111,15 @@ export const searchTendersInputSchema = z.object({
         "direct_award",
         "participant_selection",
         "selective_offering_phase",
-        "correction",
         "revocation",
         "abandonment",
       ])
     )
     .max(14)
     .optional()
-    .describe("Publication types (tender, award_tender, revocation, etc.)"),
+    .describe(
+      "Publication types (tender, award_tender, revocation, etc.). A corrected call keeps its type: there is no correction type"
+    ),
   cpvCodes: z
     .array(z.string().regex(/^[0-9]{8}$/))
     .max(50)
@@ -160,7 +161,9 @@ async function handler(params: SearchTendersInput) {
     });
 
     if (data.projects.length === 0) {
-      return "No tenders found matching these criteria.";
+      return params.lastItem
+        ? "No results after this lastItem: the last page was reached."
+        : "No tenders found matching these criteria.";
     }
 
     let result = formatHeader("simap Search Results", data.projects.length);
@@ -170,10 +173,12 @@ async function handler(params: SearchTendersInput) {
       result += "\n---\n\n";
     }
 
-    if (data.pagination.lastItem) {
-      const itemsPerPage = data.pagination.itemsPerPage ?? 20;
+    // simap sends a token with every page that has results, the last one too: a
+    // page that is not full is the last, a full one can be.
+    const itemsPerPage = data.pagination.itemsPerPage ?? 20;
+    if (data.pagination.lastItem && data.projects.length >= itemsPerPage) {
       result += `\n*Page of ${data.projects.length} results (${itemsPerPage} per page). `;
-      result += `More results available. Use lastItem: "${data.pagination.lastItem}" to retrieve the next page.*`;
+      result += `There may be more results. Use lastItem: "${data.pagination.lastItem}" to retrieve the next page.*`;
     }
 
     return result;

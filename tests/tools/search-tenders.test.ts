@@ -153,6 +153,10 @@ describe("search_tenders schema validation", () => {
       });
       expect(result.success).toBe(false);
     });
+
+    it("should reject correction, which simap answers with HTTP 400", () => {
+      expect(schema.safeParse({ pubTypes: ["correction"] }).success).toBe(false);
+    });
   });
 
   describe("cpvCodes parameter", () => {
@@ -442,32 +446,75 @@ describe("search_tenders handler", () => {
     expect(text).toContain("- **Location:** Bern, BE\n");
     expect(text.match(/\n---\n/g)).toHaveLength(2);
     // No lastItem: this is the last page.
-    expect(text).not.toContain("More results available");
+    expect(text).not.toContain("more results");
   });
 
-  it("gives the token for the next page when simap has more results", async () => {
+  it("gives the token for the next page after a full page, which can be the last", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
-        projects: [project()],
-        pagination: { lastItem: "20260204|24568", itemsPerPage: 50 },
+        projects: [project(), project()],
+        pagination: { lastItem: "20260204|24568", itemsPerPage: 2 },
       })
     );
 
     const { text } = await callTool(client, "search_tenders", { search: "Informatik" });
 
     expect(text).toContain(
-      '\n*Page of 1 results (50 per page). More results available. Use lastItem: "20260204|24568" to retrieve the next page.*'
+      '\n*Page of 2 results (2 per page). There may be more results. Use lastItem: "20260204|24568" to retrieve the next page.*'
     );
   });
 
   it("assumes 20 results per page when simap does not say", async () => {
     fetchMock.mockResolvedValue(
-      jsonResponse({ projects: [project()], pagination: { lastItem: "20260204|24568" } })
+      jsonResponse({
+        projects: Array.from({ length: 20 }, () => project()),
+        pagination: { lastItem: "20260204|24568" },
+      })
     );
 
     const { text } = await callTool(client, "search_tenders", { search: "Informatik" });
 
-    expect(text).toContain("*Page of 1 results (20 per page).");
+    expect(text).toContain("*Page of 20 results (20 per page).");
+  });
+
+  it("does not announce a next page after a page that is not full", async () => {
+    // simap sends a token with the last page too.
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        projects: [project()],
+        pagination: { lastItem: "20260204|24568", itemsPerPage: 20 },
+      })
+    );
+
+    const { text } = await callTool(client, "search_tenders", { search: "Informatik" });
+
+    expect(text).toContain("**1 result(s)**");
+    expect(text).not.toContain("more results");
+  });
+
+  it("says that the last page was reached when the next one is empty", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ projects: [], pagination: { lastItem: "", itemsPerPage: 20 } })
+    );
+
+    const { text, isError } = await callTool(client, "search_tenders", {
+      search: "Informatik",
+      lastItem: "20260204|24568",
+    });
+
+    expect(isError).toBe(false);
+    expect(text).toBe("No results after this lastItem: the last page was reached.");
+  });
+
+  it("rejects a mistyped filter without calling simap", async () => {
+    const { text, isError } = await callTool(client, "search_tenders", {
+      search: "Informatik",
+      canton: "BE",
+    });
+
+    expect(isError).toBe(true);
+    expect(text).toContain("- Unknown argument: `canton`");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("says so when no tender matches", async () => {

@@ -345,6 +345,39 @@ describe("SimapClient.get retries", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("retries when the connection is cut while reading the body", async () => {
+    const cut = () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"ok":'));
+            controller.error(new TypeError("terminated"));
+          },
+        })
+      );
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(async () => cut())
+      .mockResolvedValueOnce(jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(newClient().get("/cut")).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const alwaysCut = vi.fn(async () => cut());
+    vi.stubGlobal("fetch", alwaysCut);
+    await expect(newClient().get("/cut")).rejects.toThrow("terminated");
+    expect(alwaysCut).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not retry a body that is not JSON", async () => {
+    const fetchMock = vi.fn(async () => new Response("<html>"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(newClient().get("/html")).rejects.toThrow(SyntaxError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("rethrows the original network error once retries are exhausted", async () => {
     const fetchMock = vi.fn().mockRejectedValue(networkError());
     vi.stubGlobal("fetch", fetchMock);

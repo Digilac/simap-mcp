@@ -37,6 +37,5 @@ export type PubTypeFilter =
   | "direct_award"
   | "participant_selection"
   | "selective_offering_phase"
-  | "correction"
   | "revocation"
   | "abandonment";

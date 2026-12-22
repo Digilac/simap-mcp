@@ -101,6 +101,7 @@ describe("toToolErrorResult", () => {
     "connect ETIMEDOUT 1.2.3.4:443",
     "getaddrinfo ENOTFOUND www.simap.ch",
     "Network request failed",
+    "terminated",
   ])("returns a network message for %j", (message) => {
     const res = toToolErrorResult(new Error(message), CTX);
     expect(textOf(res)).toBe(
