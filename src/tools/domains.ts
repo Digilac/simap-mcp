@@ -174,7 +174,7 @@ export const DOMAINS = {
       en: "Heating, ventilation, air conditioning (HVAC), building automation",
     },
     ["45331000"],
-    ["24", "34", "237"]
+    ["24", "34", "237", "337"]
   ),
   plumbing: domain(
     {
@@ -477,7 +477,7 @@ export const DOMAINS = {
       it: "Equipaggiamento di sicurezza, polizia e pompieri",
       en: "Safety, police and firefighting equipment",
     },
-    ["35100000", "35200000", "35800000"]
+    ["35100000", "35200000", "35810000"]
   ),
   clothing: domain(
     {
