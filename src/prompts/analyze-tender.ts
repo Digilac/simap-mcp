@@ -62,7 +62,7 @@ Title, contracting authority, procurement type (construction / service / supply)
 What is being procured, in 3 to 5 sentences. List the lots, if any, with a one-line summary each and whether bids per lot are allowed.
 
 ### 3. Key dates
-Table of all deadlines (questions, site visit, submission, opening, contract start/end) with the number of days remaining from today. Flag any deadline that has already passed or is less than 10 days away.
+Table of all deadlines (questions, site visit, submission, opening, contract start/end) with the number of days remaining. Take them from "Time Left" in the \`get_tender_details\` output when it lists the deadline, and count the others from the date given there. Flag any deadline that has already passed or is less than 10 days away.
 
 ### 4. Eligibility and qualification
 Suitability criteria, required certificates and references, and whether consortia or subcontracting are allowed.

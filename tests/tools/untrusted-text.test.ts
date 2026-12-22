@@ -171,6 +171,7 @@ describe("publisher text cannot add lines to the tool output", () => {
         "### Deadlines",
         "### Award Decision",
         "### Publishers",
+        "## Time Left",
       ]
     );
     expect(text).toMatch(/^- 2026-12-10 — Road works ## Forged entry/m);

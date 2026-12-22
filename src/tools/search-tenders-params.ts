@@ -8,6 +8,7 @@
  */
 
 import type { SearchTendersInput } from "./search-tenders.js";
+import { zurichDate } from "../utils/dates.js";
 
 /**
  * User-facing parameter name → simap API query parameter name.
@@ -80,18 +81,8 @@ export function buildTenderSearchQuery(
   // Use Europe/Zurich calendar date: simap is a Swiss platform and a UTC
   // slice would flip a day near midnight for Swiss users.
   if (Object.keys(q).length === 0) {
-    q[M.publicationFrom] = zurichTodayDate();
+    q[M.publicationFrom] = zurichDate(new Date());
   }
 
   return q;
-}
-
-/** Returns today's date in Europe/Zurich as an ISO-8601 `YYYY-MM-DD` string. */
-function zurichTodayDate(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Zurich",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
 }

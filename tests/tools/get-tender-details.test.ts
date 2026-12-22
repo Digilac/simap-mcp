@@ -211,6 +211,58 @@ describe("get_tender_details handler — without publicationId", () => {
     expect(text).toContain("48000000");
   });
 
+  describe("time left", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-02-01T10:00:00+01:00") });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("counts the days left, apart from simap's data", async () => {
+      stubFetch(header);
+
+      const text = await handler({ projectId: PROJECT_ID, lang: "fr", fullRaw: false });
+
+      expect(text).toContain(
+        "\n\n## Time Left\n\n" +
+          "*Calculated by simap-mcp, not part of the publication: calendar days from 2026-02-01 10:00, Swiss time.*\n\n" +
+          "- **Submission Deadline, 2026-03-05:** 32 days left\n" +
+          "- **Questions, 2026-02-09:** 8 days left\n\n" +
+          `> ${OFFICIAL_NOTICE.fr}`
+      );
+    });
+
+    it("counts them for the current publication of a lot", async () => {
+      const lot = { lotNumber: 1, latestPublication: header.latestPublication };
+      stubFetch({ ...header, latestPublication: null, lots: [lot] });
+
+      const text = await handler({ projectId: PROJECT_ID, lang: "fr", fullRaw: false });
+
+      expect(text).toContain("## Time Left");
+    });
+
+    it("does not count them for a publication that a later one replaced", async () => {
+      const later = {
+        ...header.latestPublication,
+        id: PROJECT_ID,
+        pubType: "revocation",
+      };
+      stubFetch({ ...header, latestPublication: later });
+
+      const text = await handler({
+        projectId: PROJECT_ID,
+        publicationId: PUBLICATION_ID,
+        lang: "fr",
+        fullRaw: false,
+      });
+
+      expect(text).toContain("2026-03-05");
+      expect(text).not.toContain("Time Left");
+    });
+  });
+
   it("returns an isError result when the project has no publication", async () => {
     stubFetch({ ...header, latestPublication: null });
 

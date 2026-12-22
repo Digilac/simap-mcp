@@ -8,6 +8,7 @@ import type {
   ProjectHeader,
   PublicationDetails,
 } from "../types/api.js";
+import { timeLeft, zurichDateTime } from "./dates.js";
 import { getTranslation } from "./translation.js";
 
 const SIMAP_BASE_URL = "https://www.simap.ch";
@@ -670,6 +671,46 @@ function formatSubmissionSection(
   return body ? `### Submission\n${body}` : null;
 }
 
+const OFFER_SUBMISSION_LABEL = "Offer Submission (selected participants)";
+
+/** With a separate date for the offers, `offerDeadline` is the one to apply. */
+function offerDeadlineLabel(offerSubmission: string): string {
+  return offerSubmission ? "Application Deadline" : "Submission Deadline";
+}
+
+/**
+ * Renders how long is left to submit and to ask questions, or an empty string
+ * when the publication gives no such date. This is our own calculation: simap's
+ * API terms ask to keep it apart from the data, so it has its own section and
+ * says where it comes from.
+ */
+export function formatTimeLeft(
+  details: PublicationDetails,
+  lang: Language,
+  now: Date = new Date()
+): string {
+  const offerSubmission = formatDate(toFields(details.dates).offerSubmission, lang);
+  const deadlines: [label: string, deadline: string | null | undefined][] = [
+    [offerDeadlineLabel(offerSubmission), details.dates?.offerDeadline],
+    [OFFER_SUBMISSION_LABEL, offerSubmission],
+    ...(details.dates?.qnas ?? []).map((q): [string, typeof q.date] => [
+      "Questions",
+      q.date,
+    ]),
+  ];
+  const lines = deadlines.map(([label, deadline]) => {
+    const result = deadline ? timeLeft(deadline, now) : undefined;
+    return result ? `- **${label}, ${result.day}:** ${result.left}\n` : "";
+  });
+  if (!lines.some(Boolean)) return "";
+
+  return (
+    `\n## Time Left\n\n` +
+    `*Calculated by simap-mcp, not part of the publication: calendar days from ${zurichDateTime(now)}, Swiss time.*\n\n` +
+    lines.join("")
+  );
+}
+
 /**
  * Renders submission / opening / validity deadlines and Q&A rounds.
  * Returns null when `details.dates` is missing or contains no displayable field,
@@ -686,11 +727,9 @@ function formatDeadlinesSection(
   const openingPlace = [more.offerOpeningPostalCode, more.offerOpeningCity]
     .map((part) => plainText(part, lang))
     .filter(Boolean);
-  // With a separate date for the offers, `offerDeadline` is the one to apply.
   const offerSubmission = formatDate(more.offerSubmission, lang);
-  const deadlineLabel = offerSubmission ? "Application Deadline" : "Submission Deadline";
   const extra =
-    line("Offer Submission (selected participants)", offerSubmission) +
+    line(OFFER_SUBMISSION_LABEL, offerSubmission) +
     formatFields(
       more,
       {
@@ -747,7 +786,7 @@ function formatDeadlinesSection(
 
   let out = `### Deadlines\n`;
   if (dates.offerDeadline) {
-    out += `- **${deadlineLabel}:** ${dates.offerDeadline}\n`;
+    out += `- **${offerDeadlineLabel(offerSubmission)}:** ${dates.offerDeadline}\n`;
   }
   if (dates.offerOpening?.dateTime) {
     out += `- **Offer Opening:** ${formatDate(dates.offerOpening, lang)}\n`;

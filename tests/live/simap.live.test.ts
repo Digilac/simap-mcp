@@ -108,6 +108,8 @@ describe("tenders", () => {
     expect(text).toMatch(/^- \*\*Contracting Authority:\*\* \S/m);
     expect(text).toMatch(/^- \*\*Description:\*\* \S/m);
     expect(text).toMatch(/^- \*\*Offer languages:\*\* \S/m);
+    // Left out as well if simap changes how it writes dates.
+    expect(text).toMatch(/^- \*\*(Submission|Application) Deadline, \d{4}-/m);
   });
 
   it("get_publication_history", async ({ skip }) => {
