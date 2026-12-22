@@ -24,11 +24,8 @@ export class SimapApiError extends Error {
  * Lot entry in a project.
  */
 export interface LotEntry {
-  lotId: string;
   lotNumber: number;
   lotTitle?: Translation | null;
-  publicationId: string;
-  publicationDate: string;
   pubType?: string | null;
 }
 
@@ -51,15 +48,12 @@ export interface ProjectSearchEntry {
   id: string;
   title: Translation;
   projectNumber: string;
-  projectType: string;
   projectSubType: string;
   processType: string;
-  lotsType: string;
   publicationId: string;
   publicationDate: string;
   publicationNumber: string;
   pubType: string;
-  corrected: boolean;
   procOfficeName: Translation;
   orderAddress?: OrderAddress | null;
   lots?: LotEntry[] | null;
@@ -208,7 +202,6 @@ export interface PublicationDetails {
  */
 export interface Canton {
   id: string;
-  nuts3: string;
 }
 
 /**
@@ -242,7 +235,6 @@ export interface PastPublicationEntry {
   id: string;
   publicationDate: string;
   lotNumber?: number | null;
-  projectType: string;
   projectSubType: string;
   processType: string;
   publicationNumber: string;

@@ -72,7 +72,6 @@ describe("get_publication_history handler", () => {
       id: PAST_ID,
       publicationDate: "2024-01-15",
       lotNumber: null,
-      projectType: "project",
       projectSubType: "service",
       processType: "open",
       publicationNumber: "15744-01",
@@ -114,7 +113,7 @@ describe("get_publication_history handler", () => {
         "- **Project Type:** service\n" +
         "- **Process:** open\n" +
         `- **ID:** \`${PAST_ID}\`\n\n` +
-        "*Use get_tender_details with the publication ID to see full details.*"
+        "*To see full details, use get_tender_details with the projectId of this project and one of these IDs as publicationId.*"
     );
   });
 

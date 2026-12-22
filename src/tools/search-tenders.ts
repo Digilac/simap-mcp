@@ -59,14 +59,12 @@ export const searchTendersInputSchema = z.object({
     .describe(
       'Search text (min 3 characters). Matches tenders with ANY of the words, newest first. Put + before each word to require them all (+school +roof), or double quotes around an exact phrase ("school roof")'
     ),
-  publicationFrom: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be YYYY-MM-DD format")
+  publicationFrom: z.iso
+    .date("Must be an existing date, YYYY-MM-DD")
     .optional()
     .describe("Publication start date (format YYYY-MM-DD)"),
-  publicationUntil: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be YYYY-MM-DD format")
+  publicationUntil: z.iso
+    .date("Must be an existing date, YYYY-MM-DD")
     .optional()
     .describe("Publication end date (format YYYY-MM-DD)"),
   projectSubTypes: z

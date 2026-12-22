@@ -44,6 +44,12 @@ describe("search_tenders schema validation", () => {
       expect(schema.safeParse({ publicationFrom: "not-a-date" }).success).toBe(false);
       expect(schema.safeParse({ publicationFrom: "20260115" }).success).toBe(false);
     });
+
+    it("should reject dates that do not exist, which simap answers with HTTP 400", () => {
+      expect(schema.safeParse({ publicationFrom: "2026-02-31" }).success).toBe(false);
+      expect(schema.safeParse({ publicationUntil: "2026-02-29" }).success).toBe(false);
+      expect(schema.safeParse({ publicationUntil: "2028-02-29" }).success).toBe(true);
+    });
   });
 
   describe("publicationUntil parameter", () => {
@@ -366,15 +372,12 @@ describe("search_tenders handler", () => {
       id: PROJECT_ID,
       title: { de: "Informatikdienste", fr: "Services informatiques", en: "IT services" },
       projectNumber: "24568",
-      projectType: "project",
       projectSubType: "service",
       processType: "open",
-      lotsType: "without_lots",
       publicationId: "14ae742d-ab60-4553-9b1e-9d1320fe18f7",
       publicationDate: "2026-02-04",
       publicationNumber: "24568-01",
       pubType: "tender",
-      corrected: false,
       procOfficeName: { de: "Bundesamt für Bauten und Logistik" },
       orderAddress: { city: { de: "Bern" }, cantonId: "BE" },
       ...overrides,

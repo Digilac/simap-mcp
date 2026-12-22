@@ -352,15 +352,12 @@ describe("formatProject", () => {
       id: PROJECT_ID,
       title: { de: "Informatikdienste", fr: "Services informatiques" },
       projectNumber: "24568",
-      projectType: "project",
       projectSubType: "service",
       processType: "open",
-      lotsType: "without_lots",
       publicationId: "14ae742d-ab60-4553-9b1e-9d1320fe18f7",
       publicationDate: "2026-02-04",
       publicationNumber: "24568-01",
       pubType: "tender",
-      corrected: false,
       procOfficeName: { de: "Bundesamt", fr: "Office fédéral" },
       ...overrides,
     };
@@ -418,19 +415,13 @@ describe("formatProject", () => {
       project({
         lots: [
           {
-            lotId: "lot-1",
             lotNumber: 1,
             lotTitle: { de: "Los Eins" },
-            publicationId: "pub-1",
-            publicationDate: "2026-02-04",
             pubType: "award",
           },
           {
-            lotId: "lot-2",
             lotNumber: 2,
             lotTitle: { de: "Los\nZwei" },
-            publicationId: "pub-2",
-            publicationDate: "2026-02-04",
           },
         ],
       }),

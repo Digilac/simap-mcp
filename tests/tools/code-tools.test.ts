@@ -184,6 +184,20 @@ describe.each(SYSTEMS)("$name code tools", (system) => {
       expect(text).toContain(`searching ${name} codes`);
     });
 
+    it("rejects a text simap finds too short, but accepts a short code", async () => {
+      const { text, isError } = await call(searchTool, { query: " IT " });
+
+      expect(isError).toBe(true);
+      expect(text).toContain("- query: Must be at least 3 characters, or start with");
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      fetchMock.mockImplementation(async () => jsonResponse({ codes: [] }));
+      for (const query of [" 7", "eau", "a\nb"]) {
+        expect((await call(searchTool, { query })).isError, query).toBe(false);
+      }
+      expect(String(fetchMock.mock.calls[0]?.[0])).toContain("query=7&");
+    });
+
     it("rejects an empty query without calling simap", async () => {
       const { text, isError } = await call(searchTool, { query: "" });
 
