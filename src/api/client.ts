@@ -41,8 +41,8 @@ export interface RequestOptions<T = unknown> {
 
 /**
  * Retry policy for transient failures (HTTP 408 / 429 / 5xx and network
- * errors raised by `fetch` itself). Only GET requests are issued, so every
- * request is idempotent and safe to replay.
+ * errors, including a connection cut while the body is being read). Only GET
+ * requests are issued, so every request is idempotent and safe to replay.
  */
 export interface RetryOptions {
   /** Extra attempts after the first one. 0 disables retries. Default: 2. */
@@ -95,9 +95,10 @@ export function parseRetryAfter(
 }
 
 /**
- * Error raised by `fetch` itself (DNS, connection refused/reset, TLS…), as
- * opposed to an HTTP error status or our own timeout. Internal marker used to
- * decide whether to retry; the original error is rethrown to callers.
+ * Error raised by `fetch` itself (DNS, connection refused/reset, TLS…) or while
+ * reading the body (connection cut half-way), as opposed to an HTTP error
+ * status or our own timeout. Internal marker used to decide whether to retry;
+ * the original error is rethrown to callers.
  */
 class TransientNetworkError extends Error {
   constructor(public readonly original: unknown) {
@@ -256,18 +257,23 @@ export class SimapClient {
         );
       }
 
-      let json: unknown;
+      let text: string;
+      try {
+        text = await response.text();
+      } catch (err) {
+        if (controller.signal.aborted) throw err;
+        throw new TransientNetworkError(err);
+      }
+
       if (debug) {
-        const text = await response.text();
         const ms = Date.now() - startedAt;
         const bytes = Buffer.byteLength(text, "utf8");
         console.error(
           `  ← ${response.status} ${response.statusText} · ${bytes} bytes · ${ms}ms`
         );
-        json = JSON.parse(text);
-      } else {
-        json = await response.json();
       }
+
+      const json: unknown = JSON.parse(text);
 
       if (options.schema) {
         return options.schema.parse(json);

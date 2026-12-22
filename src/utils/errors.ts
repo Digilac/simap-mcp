@@ -45,7 +45,9 @@ function isNetworkOrTimeoutError(error: unknown): boolean {
     msg.includes("ENOTFOUND") ||
     // Message prose varies across runtimes ("fetch failed", "Network request failed", …).
     lower.includes("fetch failed") ||
-    lower.includes("network")
+    lower.includes("network") ||
+    // undici's message when the connection is cut while the body is being read.
+    lower === "terminated"
   );
 }
 

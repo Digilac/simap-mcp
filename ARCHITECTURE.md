@@ -107,7 +107,7 @@ export function registerSearchTenders(server: FastMCP): void {
 `registerTool()` exists because FastMCP's built-in handling of the Zod `input` differs from the raw SDK in two ways that hurt the client-facing contract, so we own both steps ourselves:
 
 - **Advertised `inputSchema`** — FastMCP calls `z.toJSONSchema()` in _output_ mode, which lists fields with `.default()` (e.g. `lang`) under `required`. The helper generates the schema in _input_ mode (`{ io: "input" }`) so defaults stay optional.
-- **Validation errors** — FastMCP rejects invalid arguments with a JSON-RPC `-32602` protocol error whose message drops the field paths. The helper runs `schema.safeParse()` itself and returns an `isError: true` tool result listing every issue with its path (`- projectId: Invalid UUID`), which the model can read and act on.
+- **Validation errors** — FastMCP rejects invalid arguments with a JSON-RPC `-32602` protocol error whose message drops the field paths. The helper runs `schema.safeParse()` itself and returns an `isError: true` tool result listing every issue with its path (`- projectId: Invalid UUID`), which the model can read and act on. An unknown argument is an issue too (the advertised schema says `additionalProperties: false`): a mistyped filter would otherwise be dropped, and the tool would answer a different question.
 - **Tool annotations** — every definition carries a human-readable `title` (e.g. `"Search Tenders"`). The helper advertises it as the tool `title` and attaches `READ_ONLY_TOOL_ANNOTATIONS` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: true`), since every simap tool only reads public data. Clients use these hints for display and to skip confirmation prompts on read-only calls.
 
 Tools are grouped by domain (`codes/`, `organizations/`) with an `index.ts` that registers the group. The eight nomenclature tools (`search_*_codes` and `browse_*_tree` for CPV, BKP, NPK and OAG) share one implementation: `src/tools/codes/code-tool-factory.ts` holds the logic, and each tool file only passes its endpoint and wording to `defineSearchCodesTool()` or `defineBrowseTreeTool()` and re-exports the schema and `register*` function. Handlers return the Markdown text directly — FastMCP converts it into a text content block — or a `ToolResult` for error results (`toolErrorResult(text)` / `toToolErrorResult(error, ctx)`). Never `throw` from a handler to signal a user-facing error.
@@ -139,7 +139,7 @@ What clients see:
 
 The client composes a `SlidingWindowRateLimiter` (default: 60 req/min, FIFO-ordered, single outstanding timer). `buildUrl` is exported as a standalone function so it can be unit-tested without instantiating a client. It refuses an endpoint that the URL parser would rewrite (dot segments such as `..`, a `?` or a `#`), so a request can only go to the path written in `ENDPOINTS`.
 
-Transient failures are retried (default: 2 retries, exponential backoff from 500 ms with equal jitter, each delay capped at 5 s). Retried: HTTP 408 / 429 / 5xx and network errors raised by `fetch` itself; a `Retry-After` header overrides the computed delay (still capped). Not retried: other 4xx, schema-validation failures, and the client's own timeout, so a hung upstream can't stall a tool call for several timeout periods. Every attempt goes through the rate limiter and is logged to stderr. Only GET is issued, so replays are safe. The final error is the original one (`SimapApiError` or the `fetch` error), so `toToolErrorResult()` mapping is unchanged.
+Transient failures are retried (default: 2 retries, exponential backoff from 500 ms with equal jitter, each delay capped at 5 s). Retried: HTTP 408 / 429 / 5xx and network errors, raised by `fetch` itself or while the body is being read; a `Retry-After` header overrides the computed delay (still capped). Not retried: other 4xx, schema-validation failures, and the client's own timeout, so a hung upstream can't stall a tool call for several timeout periods. Every attempt goes through the rate limiter and is logged to stderr. Only GET is issued, so replays are safe. The final error is the original one (`SimapApiError` or the `fetch` error), so `toToolErrorResult()` mapping is unchanged.
 
 Caching is opt-in per call: passing `cacheTtlMs` stores the validated response in a `ResponseCache`, keyed by the full URL. The reference-data tools (`list_cantons`, `list_institutions`, `search_*_codes`, `browse_*_tree`) pass `REFERENCE_DATA_TTL_MS` (24 h); tender and organization lookups stay live. The cache wraps the retry loop: a hit skips the rate limiter, the network and any retries, and only the final successful result is stored. A hit is logged as `GET <endpoint> (cache hit)`. Concurrent calls for the same URL share one request, errors and schema failures are never cached, and the cache is capped at 500 entries (least recently used evicted first). The cache lives in process memory only and is lost on restart.
 
@@ -158,7 +158,7 @@ Tool handlers convert caught errors through `toToolErrorResult()` (`src/utils/er
 - `SimapApiError` with `statusCode === 404` → "not found" message
 - `SimapApiError` 4xx (other than 404) → "simap rejected the request" (HTTP status included)
 - `SimapApiError` 5xx → "simap is currently unavailable"
-- `AbortError` / `fetch failed` / `ECONNREFUSED` / `ETIMEDOUT` → "Network or timeout error"
+- `AbortError` / `fetch failed` / `terminated` / `ECONNREFUSED` / `ETIMEDOUT` → "Network or timeout error"
 - Anything else → generic fallback
 
 The original error is always logged to stderr first for operator debugging.
@@ -267,7 +267,6 @@ Full parameter surface of the 14 MCP tools exposed to the client.
 | `direct_award`             | Direct award             |
 | `participant_selection`    | Participant selection    |
 | `selective_offering_phase` | Selective offering phase |
-| `correction`               | Correction               |
 | `revocation`               | Revocation               |
 | `abandonment`              | Abandonment              |
 

@@ -170,6 +170,32 @@ describe("registerTool", () => {
     expect(text).toMatch(/^- lang: /m);
   });
 
+  it("rejects unknown arguments instead of dropping them", async () => {
+    const { server, registered } = fakeServer();
+    const handler = vi.fn(() => "should not run");
+    registerTool(
+      server,
+      { name: "my_tool", title: "My Tool", description: "d", input: schema },
+      handler
+    );
+
+    const out = await registered().handler({
+      id: "123e4567-e89b-12d3-a456-426614174000",
+      language: "fr",
+      "max\n## x": 3,
+    });
+
+    expect(handler).not.toHaveBeenCalled();
+    const { result } = out as ToolResult;
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as { text: string }).text).toBe(
+      "Invalid arguments for tool my_tool:\n- Unknown argument: `language`, `max ## x`"
+    );
+    expect(registered().config.inputSchema).toMatchObject({
+      additionalProperties: false,
+    });
+  });
+
   it("returns a ToolResult from the handler untouched", async () => {
     const { server, registered } = fakeServer();
     const custom = new ToolResult({
