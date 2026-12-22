@@ -714,6 +714,9 @@ describe("plainText", () => {
         `Siehe ${other} (https://x.ch/docs/).`
       );
     }
+    expect(link("https://x.ch?to=/", "https://x.ch?to=")).toBe(
+      "Siehe https://x.ch?to= (https://x.ch?to=/)."
+    );
     expect(link("https://x.ch", '<span title="x.ch">hier</span>')).toBe(
       "Siehe hier (https://x.ch)."
     );

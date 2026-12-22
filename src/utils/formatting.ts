@@ -130,7 +130,7 @@ function linkAddress(tag: string): string {
 
 /** `https://x.ch/` is `https://x.ch`. After a path, a final slash matters. */
 function withoutRootSlash(address: string): string {
-  return address.replace(/^((?:https?:\/\/)?[^/]+)\/$/i, "$1");
+  return address.replace(/^((?:https?:\/\/)?[^/?#]+)\/$/i, "$1");
 }
 
 /**
