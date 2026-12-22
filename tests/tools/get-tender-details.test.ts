@@ -234,6 +234,14 @@ describe("get_tender_details handler — without publicationId", () => {
       );
     });
 
+    it("keeps the raw response out of its own section", async () => {
+      stubFetch(header);
+
+      const text = await handler({ projectId: PROJECT_ID, lang: "fr", fullRaw: true });
+
+      expect(text).toContain("\n```\n\n## Time Left\n");
+    });
+
     it("counts them for the current publication of a lot", async () => {
       const lot = { lotNumber: 1, latestPublication: header.latestPublication };
       stubFetch({ ...header, latestPublication: null, lots: [lot] });

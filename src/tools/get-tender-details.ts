@@ -169,15 +169,16 @@ export async function handler(params: GetTenderDetailsInput) {
     if (details) {
       result += "\n" + formatPublicationDetails(details, lang);
 
-      if (isCurrentPublication(header, detailsId)) {
-        result += formatTimeLeft(details, lang);
-      }
-
       if (fullRaw) {
         result += `\n### Full Raw Response\n\n`;
         result += "```json\n";
         result += JSON.stringify(details, null, 2);
         result += "\n```\n";
+      }
+
+      // After everything that comes from simap, the raw response included.
+      if (isCurrentPublication(header, detailsId)) {
+        result += formatTimeLeft(details, lang);
       }
     }
 
