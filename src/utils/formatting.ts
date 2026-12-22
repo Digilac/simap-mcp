@@ -115,8 +115,8 @@ const HTML_ENTITIES: Record<string, string> = {
 
 /**
  * Turns a simap value (translation, string, number or flag) into plain text on
- * one line. Descriptions come as HTML, so tags are removed and entities
- * decoded. Like {@link singleLine}, the result cannot add lines to the output.
+ * one line. Descriptions come as HTML, so tags are removed, entities decoded and
+ * the address of a link added after its text when the text does not show it. Like {@link singleLine}, the result cannot add lines to the output.
  */
 export function plainText(value: unknown, lang: Language): string {
   if (typeof value === "number") return String(value);
@@ -127,13 +127,33 @@ export function plainText(value: unknown, lang: Language): string {
       : getTranslation(toFields(value) as Translation, lang);
   if (typeof text !== "string") return "";
 
+  let link = { address: "", start: 0 };
   const withoutHtml = text
-    .replace(HTML_TAG, (_, closing: string, tag: string) => {
+    .replace(HTML_TAG, (match: string, closing: string, tag: string, at: number) => {
+      if (tag.toLowerCase() === "a" && !closing) {
+        const [, address = ""] = /\shref="(?:mailto:)?([^"]*)"/i.exec(match) ?? [];
+        link = { address, start: at + match.length };
+      } else if (tag.toLowerCase() === "a" && link.address) {
+        // An address the text already shows is not repeated.
+        const { address, start } = link;
+        link = { address: "", start: 0 };
+        const bare = address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+        return text.slice(start, at).includes(bare) ? "" : ` (${address})`;
+      }
       if (INLINE_TAG.test(tag)) return "";
       return tag.toLowerCase() === "li" && !closing ? " • " : " ";
     })
     .replace(/&(?:nbsp|amp|lt|gt|quot|#39);/g, (entity) => HTML_ENTITIES[entity]);
   return singleLine(withoutHtml).replace(/\s+/g, " ").trim();
+}
+
+/**
+ * A list item that starts with text from simap. A Markdown marker there (`#`,
+ * `-`, `**`…) would open a heading, a list or a field inside the item, so it is
+ * escaped.
+ */
+function listItem(text: string, indent = ""): string {
+  return `${indent}- ${text.replace(/^\s*(?=[#>*+-]|`{3}|~{3})/, "\\")}\n`;
 }
 
 /** A `- **Label:** value` line, or nothing when there is no value. */
@@ -461,7 +481,7 @@ function formatStatusSections(details: PublicationDetails, lang: Language): stri
   const participants = toList(selection.vendors)
     .map(({ vendorName }) => plainText(vendorName, lang))
     .filter(Boolean)
-    .map((name) => `  - ${name}\n`);
+    .map((name) => listItem(name, "  "));
   // Says how long, and where, the decision can be appealed.
   const remedies = (source: Fields) =>
     line("Remedies notice", plainText(source.remediesNotice, lang));
@@ -710,14 +730,14 @@ function formatDeadlinesSection(
   out += extra;
   if (appointments.length > 0) {
     out += `\n**Other Appointments:**\n`;
-    out += appointments.map((appointment) => `- ${appointment}\n`).join("");
+    out += appointments.map((appointment) => listItem(appointment)).join("");
   }
   if (qnas.length > 0) {
     out += `\n**Q&A Rounds:**\n`;
     for (const q of qnas) {
       const note = q.note ? getTranslation(q.note, lang) : "";
       const parts = [q.date, note, q.externalLink].filter(Boolean).join(" — ");
-      out += `- ${singleLine(parts) || "(no date)"}\n`;
+      out += listItem(singleLine(parts) || "(no date)");
     }
   }
   return out;
@@ -824,7 +844,7 @@ function formatCriteriaList(label: string, value: unknown, lang: Language): stri
       plainText(criterion.description, lang),
       proof && `proof: ${proof}`,
     ].filter(Boolean);
-    return parts.length > 0 ? `  - ${parts.join(" — ")}\n` : "";
+    return parts.length > 0 ? listItem(parts.join(" — "), "  ") : "";
   });
   return `- **${label}:** ${criteria.length}\n${items.join("")}`;
 }
@@ -925,7 +945,7 @@ function formatAwardDecisionSection(
     out += `\n**Awardees:**\n`;
     for (const v of vendors) {
       const name = singleLine(v.vendorName || "(unnamed)");
-      let line = `- ${name}`;
+      let line = name;
       if (v.price?.price != null) {
         const currency = (v.price.currency || "CHF").toUpperCase();
         line += ` — ${v.price.price} ${currency}`;
@@ -934,7 +954,7 @@ function formatAwardDecisionSection(
       if (v.rank != null) line += ` — rank ${v.rank}`;
       const note = v.note ? getTranslation(v.note, lang) : "";
       if (note) line += ` — ${escapeInlineCode(note)}`;
-      out += `${line}\n`;
+      out += listItem(line);
     }
   }
   return out;
@@ -951,7 +971,7 @@ function formatPublishersSection(details: PublicationDetails): string | null {
   for (const p of publishers) {
     const name = singleLine(p.name || "(unnamed)");
     const id = p.id ? ` (${p.id})` : "";
-    out += `- ${name}${id}\n`;
+    out += listItem(`${name}${id}`);
   }
   return out;
 }

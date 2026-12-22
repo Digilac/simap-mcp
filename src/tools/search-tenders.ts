@@ -10,7 +10,7 @@ import { ENDPOINTS } from "../api/endpoints.js";
 import type { ProjectsSearchResponse } from "../types/api.js";
 import { ProjectsSearchResponseSchema } from "../types/schemas.js";
 import { formatProject, formatHeader } from "../utils/formatting.js";
-import { toToolErrorResult } from "../utils/errors.js";
+import { toolErrorResult, toToolErrorResult } from "../utils/errors.js";
 import { registerTool } from "../utils/register-tool.js";
 import { buildTenderSearchQuery } from "./search-tenders-params.js";
 
@@ -149,7 +149,15 @@ export type SearchTendersInput = z.infer<typeof searchTendersInputSchema>;
  * Handler for search_tenders.
  */
 async function handler(params: SearchTendersInput) {
-  const { lang } = params;
+  const { lang, publicationFrom, publicationUntil } = params;
+
+  // simap answers this with an empty list, as if no tender matched.
+  if (publicationFrom && publicationUntil && publicationFrom > publicationUntil) {
+    return toolErrorResult(
+      `publicationFrom (${publicationFrom}) is after publicationUntil (${publicationUntil}). Swap them or correct one.`
+    );
+  }
+
   const queryParams = buildTenderSearchQuery(params);
 
   try {

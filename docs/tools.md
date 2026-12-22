@@ -15,7 +15,7 @@ Search public tenders. All parameters are optional. With no filter at all, it re
 | ----------------------- | ------ | ------------------------------------------------ |
 | `search`                | string | Any word, `+required`, `"exact phrase"` (min 3)  |
 | `publicationFrom`       | date   | Start date (YYYY-MM-DD)                          |
-| `publicationUntil`      | date   | End date (YYYY-MM-DD)                            |
+| `publicationUntil`      | date   | End date (YYYY-MM-DD), not before the start date |
 | `projectSubTypes`       | array  | [Project types](#project-types)                  |
 | `cantons`               | array  | [Canton codes](#cantons)                         |
 | `processTypes`          | array  | [Process types](#process-types)                  |

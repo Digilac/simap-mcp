@@ -509,6 +509,21 @@ describe("search_tenders handler", () => {
     expect(text).toBe("No results after this lastItem: the last page was reached.");
   });
 
+  it("rejects a start date after the end date without calling simap", async () => {
+    const dates = { publicationFrom: "2026-12-21", publicationUntil: "2026-12-01" };
+    const { text, isError } = await callTool(client, "search_tenders", dates);
+
+    expect(isError).toBe(true);
+    expect(text).toBe(
+      "publicationFrom (2026-12-21) is after publicationUntil (2026-12-01). Swap them or correct one."
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValue(jsonResponse({ projects: [], pagination: {} }));
+    const oneDay = { publicationFrom: "2026-12-21", publicationUntil: "2026-12-21" };
+    expect((await callTool(client, "search_tenders", oneDay)).isError).toBe(false);
+  });
+
   it("rejects a mistyped filter without calling simap", async () => {
     const { text, isError } = await callTool(client, "search_tenders", {
       search: "Informatik",
