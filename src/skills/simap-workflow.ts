@@ -30,7 +30,7 @@ export const SIMAP_WORKFLOW_SKILL_DESCRIPTION =
 export function buildSimapWorkflowInstructions(): string {
   return `# simap.ch tender workflow
 
-The simap tools read Switzerland's public procurement platform, simap.ch. They are read-only and need no account. Chain them in the order below.
+The simap tools read Switzerland's public procurement platform, simap.ch. They are read-only and need no account. Chain them in the order below. For a briefing on one buyer (what it buys, who wins, at what prices), follow the \`simap-buyer-brief\` Skill instead.
 
 ## 1. Choose the filters
 

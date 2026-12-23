@@ -59,13 +59,13 @@ Known and accepted, so not reportable on their own (the [threat model](./docs/se
 - **simap availability and data accuracy.** This project does not operate simap.ch.
 - **Weaknesses of the MCP host** that runs the server.
 
-### Published Skill
+### Published Skills
 
-The server publishes one Skill (`simap-workflow`) through the MCP Skills extension, so it advertises the `io.modelcontextprotocol/skills` extension and lists `skill://simap-workflow/SKILL.md` and `skill://simap-workflow/_manifest` as resources. This adds no new data flow:
+The server publishes two Skills (`simap-workflow` and `simap-buyer-brief`) through the MCP Skills extension, so it advertises the `io.modelcontextprotocol/skills` extension and lists the `SKILL.md` and `_manifest` of each one as resources (`skill://simap-workflow/SKILL.md`, …). This adds no new data flow:
 
-- The Skill is an in-memory snapshot built from constants in the source code. It does not read the filesystem, the network or any user input, and its content is the same for every client.
-- Only those two URIs resolve. Any other URI, including `..` and percent-encoded traversal attempts, is answered with "Resource not found".
-- Its text is instructions for the model, written by this project and reviewed like the `analyze_tender` prompt it shares its analysis with. Like the prompt, it only describes how to use the read-only tools.
+- Each Skill is an in-memory snapshot built from constants in the source code. It does not read the filesystem, the network or any user input, and its content is the same for every client.
+- Only those four URIs resolve. Any other URI, including `..` and percent-encoded traversal attempts, is answered with "Resource not found".
+- Their text is instructions for the model, written by this project and reviewed like the prompts they share it with (`analyze_tender` and `brief_buyer`). Like the prompts, it only describes how to use the read-only tools.
 
 ## Running It Safely
 

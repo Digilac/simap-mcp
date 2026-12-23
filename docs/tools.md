@@ -1,6 +1,6 @@
 # Tools reference
 
-The 16 tools, the prompts and the Skill that simap-mcp exposes, with every parameter. All tools are read-only.
+The 16 tools, the prompts and the Skills that simap-mcp exposes, with every parameter. All tools are read-only.
 
 - A tool rejects a parameter it does not know and names it.
 - Answers that show publications (`search_tenders`, `search_awards`, `get_tender_details`, `get_publication_history`) end with the notice that [simap's API terms](https://www.simap.ch/en/about/legal) require: this is not an official publication, simap.ch is authoritative.
@@ -222,13 +222,19 @@ Asks for a briefing on one public buyer: what it buys, who wins, at what prices,
 - It reads the awards of the last two years, 60 projects at most, newest first. For a large buyer, that can be a few months: give a `focus` to go further back.
 - simap does not hold every purchase, and some awards give no price or an hourly one. The briefing says what it left out.
 
-## Skill
+## Skills
 
 ### `simap-workflow`
 
 Teaches the assistant to chain the tools: choose the filters, search, open the results, check their history, then analyze a tender with the same eight sections as `analyze_tender`.
 
-- **Clients that load Skills from MCP servers** (through the [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)) can use it on their own when you ask about Swiss tenders. Check your client's documentation for support; [Claude Code's](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) lists its requirements.
-- **Clients that support MCP resources** can read the same text at `skill://simap-workflow/SKILL.md`.
+### `simap-buyer-brief`
 
-If Claude Code does not pick it up, the first `npx` start may be too slow. Use the [global install](../README.md#other-clients) and reconnect.
+Teaches the assistant to write the same briefing on a public buyer as `brief_buyer`, from a question in plain words, such as "what does the City of Lausanne buy, and who wins?". It starts from the buyer's name or from one of its tenders, and looks at one line of business if you name it.
+
+### Using a Skill
+
+- **Clients that load Skills from MCP servers** (through the [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)) can use it on their own when you ask about Swiss tenders or a public buyer. Check your client's documentation for support; [Claude Code's](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) lists its requirements.
+- **Clients that support MCP resources** can read the same text at `skill://simap-workflow/SKILL.md` and `skill://simap-buyer-brief/SKILL.md`.
+
+If Claude Code does not pick them up, the first `npx` start may be too slow. Use the [global install](../README.md#other-clients) and reconnect.

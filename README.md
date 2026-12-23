@@ -98,6 +98,7 @@ The server also provides:
 - **`analyze_tender`**, a prompt that turns a simap.ch link into a structured bid/no-bid analysis. In Claude Desktop, pick it from the "+" menu; in Claude Code, run `/mcp__simap__analyze_tender <link>`.
 - **`brief_buyer`**, a prompt that sums up a public buyer from its name or the link of one of its tenders: what it buys, who wins, at what prices and what is open now.
 - **`simap-workflow`**, a [Skill](./docs/tools.md#simap-workflow) that teaches the assistant how to chain the tools, in clients that load Skills from MCP servers.
+- **`simap-buyer-brief`**, a [Skill](./docs/tools.md#simap-buyer-brief) with the same briefing as `brief_buyer`, which the assistant can use on its own when you ask about a buyer.
 
 Requests to simap are limited to 60 per minute and retried when simap has a brief failure. Codes, cantons and institutions are cached for 24 hours; tenders are always fetched live. The `User-Agent` of each request names this server and its version, and nothing about you.
 
