@@ -57,7 +57,7 @@ describe("simap-buyer-brief skill", () => {
     expect(headings(body)).toEqual(headings(byLink));
     // These two depend on where the briefing starts, which a Skill cannot know.
     expect(body).toContain("When it covers several offices, name those");
-    expect(body).toContain("Leave this section out when the briefing did not start");
+    expect(body).toContain("Leave this section out, and renumber the next one, when");
     expect(byLink).not.toContain("Leave this section out");
   });
 

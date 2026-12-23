@@ -91,7 +91,7 @@ Table of the open calls with their subject, deadline, days left and simap link. 
     ...(start !== "name"
       ? [
           `The tender you started from
-${start === "either" ? "Leave this section out when the briefing did not start from a tender. " : ""}What is bought, its deadlines and the days left. Then the closest awards, with the winner, the price, the number of offers and how each one differs. Say so when none is comparable, and do not guess a budget.`,
+${start === "either" ? "Leave this section out, and renumber the next one, when the briefing did not start from a tender. " : ""}What is bought, its deadlines and the days left. Then the closest awards, with the winner, the price, the number of offers and how each one differs. Say so when none is comparable, and do not guess a budget.`,
         ]
       : []),
     `What to check
