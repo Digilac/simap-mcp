@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.10.0
+
+### Minor Changes
+
+- [#187](https://github.com/Digilac/simap-mcp/pull/187) [`7c2f963`](https://github.com/Digilac/simap-mcp/commit/7c2f96333ef60efc894fa2ea814bb19abde8fa6d) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `simap-buyer-brief` is a new Skill (`skill://simap-buyer-brief/SKILL.md`): it gives the same briefing on a public buyer as the `brief_buyer` prompt, so an assistant that loads Skills can write it when you ask about a buyer in plain words, without picking the prompt. `simap-workflow` now points to it.
+
+- [#183](https://github.com/Digilac/simap-mcp/pull/183) [`bdc3136`](https://github.com/Digilac/simap-mcp/commit/bdc3136aa500286de4b30b6805ee322e63a184b6) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `brief_buyer` is a new prompt: from a buyer's name, or the link of one of its tenders, it asks for a briefing on what the buyer purchases, who wins, at what prices, how many offers it gets and what is open now. An optional `focus` limits it to one line of business. Until now you had to chain these searches yourself.
+
+- [#179](https://github.com/Digilac/simap-mcp/pull/179) [`08f12c0`](https://github.com/Digilac/simap-mcp/commit/08f12c06a67756091e20340230c4bbb897b589be) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `get_tender_details` now says how many calendar days are left to submit an offer (or to apply) and to ask questions, or that the date has passed. It counts in Swiss time, in a "Time Left" section kept apart from simap's data. A publication that a later one replaced does not get it, because its deadlines may have changed.
+  - `analyze_tender` and `simap-workflow` take the days left from there instead of letting the model guess today's date.
+
+- [#177](https://github.com/Digilac/simap-mcp/pull/177) [`f02190a`](https://github.com/Digilac/simap-mcp/commit/f02190a7c669befe4b454a2510caf20bc0dbea8f) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `search_tenders`, `get_tender_details` and `get_publication_history` end with the notice simap's API terms require: this is not an official publication, the data on simap.ch are authoritative. It uses simap's own wording in the requested language (English for the history). `analyze_tender` and `simap-workflow` ask the model to keep it at the end of an analysis.
+  - Requests to simap now carry a `User-Agent` with the name, version and repository of this server, so simap can tell it apart and reach its maintainers. It says nothing about the user. They used to go out under Node.js's default name.
+
+- [#180](https://github.com/Digilac/simap-mcp/pull/180) [`e4623df`](https://github.com/Digilac/simap-mcp/commit/e4623dfe85e5c5fbf035aa06e71872390bc2a049) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `search_awards` is a new tool: it lists contract awards, newest first, with the winner, the price, the number of offers and the decision date of each one, lot by lot. It takes the filters of `search_tenders`, plus `limit`. Until now this took one `get_tender_details` call per award.
+  - `search_tenders` accepts `openOnly`: it keeps the calls whose deadline to submit or apply has not passed, and shows each deadline with the days left. simap cannot filter on deadlines, so the server reads the publications of each page to check them.
+  - `simap-workflow` tells the model when to use both.
+
+- [#182](https://github.com/Digilac/simap-mcp/pull/182) [`823a07c`](https://github.com/Digilac/simap-mcp/commit/823a07cb1bb9d124e109ea941387a9b7c84d1e2c) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `search_tenders` and `search_awards` accept `domains`, to search by line of business: construction trades, planning, IT, cleaning, supplies and others. The server sends the CPV and BKP codes that buyers use for each one, and the answer names them. Until now you had to find those codes first.
+  - `list_domains` is a new tool: it lists the domains with what each one covers, in German, French, Italian or English, and its codes.
+  - `simap-workflow` tells the model to start from a domain and to use codes for a more precise subject.
+
+### Patch Changes
+
+- [#181](https://github.com/Digilac/simap-mcp/pull/181) [`43f76ec`](https://github.com/Digilac/simap-mcp/commit/43f76ec2e70b568df16a6cbbf5f007a295c8647c) Thanks [@mathieumaf](https://github.com/mathieumaf)! - - `README.md` now installs the server with `npx -y @digilac/simap-mcp@latest`. Without `@latest`, `npx` keeps using an older copy installed with `npm install -g`, so those users never got updates. Existing configurations keep working.
+
 ## 1.9.0
 
 ### Minor Changes
