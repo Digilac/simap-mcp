@@ -11,7 +11,7 @@ Claude / AI Assistant (MCP Client)
 simap-mcp Server (FastMCP)
   ├── tools/               → 16 tools exposed to the client
   ├── prompts/             → 2 prompt templates (analyze_tender, brief_buyer)
-  ├── skills/              → 1 Skill (simap-workflow, MCP Skills extension)
+  ├── skills/              → 2 Skills (simap-workflow, simap-buyer-brief, MCP Skills extension)
   ├── api/client.ts        → centralized HTTP client
   ├── api/rate-limiter.ts  → sliding-window rate limiter (FIFO)
   ├── api/response-cache.ts → in-memory TTL cache for reference data
@@ -73,6 +73,7 @@ src/
 │
 ├── skills/
 │   ├── index.ts                  # registerSkills() — publishes the Skill catalog
+│   ├── simap-buyer-brief.ts      # simap-buyer-brief Skill (SKILL.md built in code)
 │   └── simap-workflow.ts         # simap-workflow Skill (SKILL.md built in code)
 │
 ├── types/
@@ -124,7 +125,7 @@ export function registerSearchTenders(server: FastMCP): void {
 
 Tools are grouped by domain (`codes/`, `organizations/`) with an `index.ts` that registers the group. The eight nomenclature tools (`search_*_codes` and `browse_*_tree` for CPV, BKP, NPK and OAG) share one implementation: `src/tools/codes/code-tool-factory.ts` holds the logic, and each tool file only passes its endpoint and wording to `defineSearchCodesTool()` or `defineBrowseTreeTool()` and re-exports the schema and `register*` function. Handlers return the Markdown text directly — FastMCP converts it into a text content block — or a `ToolResult` for error results (`toolErrorResult(text)` / `toToolErrorResult(error, ctx)`). Never `throw` from a handler to signal a user-facing error.
 
-`tests/server.test.ts` drives the real server through FastMCP's in-process `Client` and pins the 16 tool names, their titles and read-only annotations, the `required` lists, the validation-error shape, the prompt list, and the published Skill (over both a legacy and a modern 2026-07-28 connection).
+`tests/server.test.ts` drives the real server through FastMCP's in-process `Client` and pins the 16 tool names, their titles and read-only annotations, the `required` lists, the validation-error shape, the prompt list, and the published Skills (over both a legacy and a modern 2026-07-28 connection).
 
 ### Prompt Registration
 
@@ -140,14 +141,16 @@ For `analyze_tender`, `parseTenderReference()` extracts the project ID and the l
 
 Skills are published through the [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills) (`io.modelcontextprotocol/skills`) with FastMCP's `server.skills()`. `src/skills/index.ts` passes a loader that builds the catalog with `Skill.create()` on the first request and reuses it, since the content is static and `Skill.create()` is async.
 
-The `simap-workflow` Skill builds its `SKILL.md` in code (`buildSimapWorkflowInstructions()`), not from a file on disk: the analysis part interpolates `TENDER_ANALYSIS_SECTIONS` and `TENDER_ANALYSIS_RULES` from `src/prompts/analyze-tender.ts`, so the Skill and the `analyze_tender` prompt cannot drift apart. Like prompts, the Skill only documents the existing tools and adds no API logic.
+Each Skill builds its `SKILL.md` in code, not from a file on disk, from the text of a prompt. In `simap-workflow`, the analysis part interpolates `TENDER_ANALYSIS_SECTIONS` and `TENDER_ANALYSIS_RULES` from `src/prompts/analyze-tender.ts`, so the Skill and the `analyze_tender` prompt cannot drift apart. `simap-buyer-brief` shares the steps, sections and rules of `brief_buyer` the same way (`BUYER_BRIEFING_STEPS`, `buildBriefingSections()` and `BUYER_BRIEFING_RULES` in `src/prompts/brief-buyer.ts`); a Skill takes no arguments, so its text covers a name and a tender, with or without a line of business. Like prompts, Skills only document the existing tools and add no API logic.
+
+Keep `: ` out of a Skill's description. FastMCP rejects a long description that YAML has to quote, and one rejected Skill takes the whole catalog down with it.
 
 What clients see:
 
-- **Modern connections (2026-07-28) that opt into the extension** list it with `skills/list` and read it with `skills/get` / `resources/read`, each file verified against its SHA-256 digest.
-- **Every other connection** still sees the server advertise the extension, and `resources/list` returns `skill://simap-workflow/SKILL.md` (plus its `_manifest`) as plain resources that any client can read.
+- **Modern connections (2026-07-28) that opt into the extension** list them with `skills/list` and read them with `skills/get` / `resources/read`, each file verified against its SHA-256 digest.
+- **Every other connection** still sees the server advertise the extension, and `resources/list` returns the `SKILL.md` of each Skill (plus its `_manifest`) as plain resources that any client can read.
 
-`tests/skills/simap-workflow.test.ts` checks the frontmatter limits and that the body embeds the prompt's analysis verbatim; `tests/server.test.ts` checks discovery, the verified read, and that the Skill names every tool and only tools that exist.
+`tests/skills/` checks the frontmatter limits and that each body embeds the text of its prompt verbatim; `tests/server.test.ts` checks discovery, the verified read, that `simap-workflow` names every tool, and that both name only tools that exist.
 
 ### API Client
 

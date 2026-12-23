@@ -5,17 +5,23 @@
  * These guard the MCP contract that clients see: the 16 tool names, the
  * advertised `inputSchema` (defaults must not be `required`), the shape of
  * validation errors (tool results the model can read, not protocol errors),
- * and the simap-workflow Skill (MCP Skills extension).
+ * and the two Skills (MCP Skills extension).
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { Client } from "@prefecthq/fastmcp-ts/client";
 import { FastMCP } from "@prefecthq/fastmcp-ts/server";
 import { createServer, startServer } from "../src/server.js";
+import { buildSimapBuyerBriefInstructions } from "../src/skills/simap-buyer-brief.js";
 import { buildSimapWorkflowInstructions } from "../src/skills/simap-workflow.js";
 
 const SKILLS_EXTENSION = "io.modelcontextprotocol/skills";
-const SKILL_URI = "skill://simap-workflow/SKILL.md";
+
+const SKILLS = [
+  { name: "simap-workflow", body: buildSimapWorkflowInstructions() },
+  { name: "simap-buyer-brief", body: buildSimapBuyerBriefInstructions() },
+];
+const skillUri = (name: string) => `skill://${name}/SKILL.md`;
 
 const EXPECTED_TOOLS = [
   "search_tenders",
@@ -183,16 +189,19 @@ describe("simap MCP server (FastMCP)", () => {
     expect(client.getServerCapabilities()?.extensions).toHaveProperty([SKILLS_EXTENSION]);
   });
 
-  it("still exposes the Skill as a plain resource to clients without the extension", async () => {
-    const resources = await client.listResources();
-    expect(resources.map((r) => r.uri)).toEqual(
-      expect.arrayContaining([SKILL_URI, "skill://simap-workflow/_manifest"])
-    );
-    const contents = await client.readResource(SKILL_URI);
-    const text = (contents[0] as { text: string }).text;
-    expect(text).toContain("name: simap-workflow\n");
-    expect(text.endsWith(buildSimapWorkflowInstructions())).toBe(true);
-  });
+  it.each(SKILLS)(
+    "still exposes $name as a plain resource to clients without the extension",
+    async ({ name, body }) => {
+      const resources = await client.listResources();
+      expect(resources.map((r) => r.uri)).toEqual(
+        expect.arrayContaining([skillUri(name), `skill://${name}/_manifest`])
+      );
+      const contents = await client.readResource(skillUri(name));
+      const text = (contents[0] as { text: string }).text;
+      expect(text).toContain(`name: ${name}\n`);
+      expect(text.endsWith(body)).toBe(true);
+    }
+  );
 });
 
 describe("simap MCP server Skills (modern connection)", () => {
@@ -211,36 +220,50 @@ describe("simap MCP server Skills (modern connection)", () => {
     vi.restoreAllMocks();
   });
 
-  it("lists exactly the simap-workflow Skill", async () => {
+  it("lists exactly the two Skills", async () => {
     expect(client.supportsSkills()).toBe(true);
     const skills = await client.listSkills();
-    expect(skills).toHaveLength(1);
-    expect(skills[0]).toMatchObject({
-      uri: SKILL_URI,
-      frontmatter: { name: "simap-workflow" },
-    });
-    expect(skills[0].frontmatter.description).toMatch(/simap\.ch/);
+    expect(skills.map((s) => [s.uri, s.frontmatter.name]).sort()).toEqual(
+      SKILLS.map(({ name }) => [skillUri(name), name]).sort()
+    );
+    for (const skill of skills) {
+      expect(skill.frontmatter.description).toMatch(/simap\.ch/);
+    }
   });
 
-  it("serves a verified SKILL.md whose body is the shared instructions", async () => {
-    const { files } = await client.readSkill(SKILL_URI);
-    expect(files).toHaveLength(1);
-    expect(files[0]).toMatchObject({ uri: SKILL_URI, verified: true });
-    expect(files[0].body).toBe(buildSimapWorkflowInstructions());
-  });
+  it.each(SKILLS)(
+    "serves a verified SKILL.md for $name whose body is the shared instructions",
+    async ({ name, body }) => {
+      const { files } = await client.readSkill(skillUri(name));
+      expect(files).toHaveLength(1);
+      expect(files[0]).toMatchObject({ uri: skillUri(name), verified: true });
+      expect(files[0].body).toBe(body);
+    }
+  );
 
-  it("names every tool, and only tools that exist", async () => {
-    const tools = (await client.listTools()).map((t) => t.name).sort();
-    const body = buildSimapWorkflowInstructions();
-    const referenced = [
+  /** The tool names a Skill mentions, sorted. */
+  const toolsNamedIn = (body: string) =>
+    [
       ...new Set(
         [...body.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)]
           .map((m) => m[1])
           .filter((name) => /^(search|get|list|browse)_/.test(name))
       ),
     ].sort();
-    expect(referenced).toEqual(tools);
+
+  it("names every tool in simap-workflow, and only tools that exist", async () => {
+    const tools = (await client.listTools()).map((t) => t.name).sort();
+    const body = buildSimapWorkflowInstructions();
+    expect(toolsNamedIn(body)).toEqual(tools);
     expect(body).toContain("`analyze_tender`");
+    expect(body).toContain("`simap-buyer-brief`");
+  });
+
+  it("names only tools that exist in simap-buyer-brief", async () => {
+    const tools = (await client.listTools()).map((t) => t.name);
+    const named = toolsNamedIn(buildSimapBuyerBriefInstructions());
+    expect(named).toContain("search_awards");
+    expect(tools).toEqual(expect.arrayContaining(named));
   });
 });
 
